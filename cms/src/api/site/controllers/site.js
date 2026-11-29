@@ -1,8 +1,8 @@
-const {publicationDto,meetingDto}=require('../../../lib/publication-dto');
+const {publicationDto,meetingDto,albumThumbnail}=require('../../../lib/publication-dto');
 const {withCommunityPhotos}=require('../../../lib/publication-photos');
 const publicationUid='api::publication.publication';
 const publicationPopulate={photos:true,attachments:true,coverImage:true,meeting:true};
-const {getMediaIndex,mediaUrl,mediaDto,documentDto,imagePosition}=require('../../../lib/media-urls');
+const {getMediaIndex,mediaUrl,mediaDto,documentDto,imagePosition,thumbnailFormat}=require('../../../lib/media-urls');
 const weekdays=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
 const publicRows=(uid,fields,sort,populate)=>strapi.documents(uid).findMany({status:'published',fields,sort,populate,limit:500});
 const strip=({id,documentId,...item})=>item;
@@ -21,7 +21,7 @@ const publishedFile=async id=>{
 module.exports={
   async albums(ctx){
     const rows=await strapi.documents(publicationUid).findMany({status:'published',filters:{legacyType:'album'},populate:publicationPopulate,limit:1000});
-    ctx.body=(await withCommunityPhotos(strapi,rows)).map(row=>({slug:row.legacySlug,title:row.title,description:row.body,cover:mediaUrl(row.coverImage||row.photos?.[0]),count:row.photos?.length||0}));
+    ctx.body=(await withCommunityPhotos(strapi,rows)).map(row=>({slug:row.legacySlug,title:row.title,description:row.body,cover:mediaUrl(albumThumbnail(row)),count:row.photos?.length||0}));
   },
   async album(ctx){
     const row=await strapi.documents(publicationUid).findFirst({status:'published',filters:{legacyType:'album',legacySlug:ctx.params.slug},populate:publicationPopulate});
@@ -79,7 +79,7 @@ module.exports={
     if(!Number.isSafeInteger(id)||id<1)return ctx.notFound();
     const file=await publishedFile(id);
     if(!file)return ctx.notFound('Fichier introuvable');
-    const thumb=ctx.query.variant==='thumbnail'?file.formats?.small||file.formats?.thumbnail:undefined;
+    const thumb=ctx.query.variant==='thumbnail'?thumbnailFormat(file):undefined;
     ctx.body={...mediaDto(file),storageUrl:thumb?.url||file.url};
   },
   async galleryFile(ctx){

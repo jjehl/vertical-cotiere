@@ -44,6 +44,7 @@ export interface PublicationSummary {
   summary:string;
   date:string|null;
   image:string;
+  imageSrcset?:string;
   imageAlt:string;
   imagePosition:string;
   photoCount:number;

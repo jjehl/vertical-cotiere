@@ -1,4 +1,4 @@
-const {mediaUrl,mediaDto,imagePosition}=require('./media-urls');
+const {mediaUrl,mediaDto,imagePosition,imageSrcset}=require('./media-urls');
 const day=value=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value));
 const followingDay=value=>new Date(new Date(value+'T12:00:00Z').getTime()+86400000).toISOString().slice(0,10);
 const parisMidnight=value=>{
@@ -10,6 +10,24 @@ const parisMidnight=value=>{
 const html=row=>row.legacyHtml&&row.body===row.legacyBody?row.legacyHtml:'';
 const summary=row=>row.legacySummary&&row.body===row.legacyBody?row.legacySummary:(row.body||'').replace(/\s+/g,' ').trim().slice(0,200);
 const cover=row=>row.coverImage||row.photos?.[0];
+function albumThumbnail(row){
+  const photos=row.photos||[];
+  if(!photos.length||(photos.length===1&&row.legacyType!=='album'))return cover(row);
+  const bodyHtml=html(row);
+  if(!bodyHtml)return photos[0];
+  // The gallery omits media already referenced in the imported article.
+  const first=photos.find(photo=>{
+    const url=mediaUrl(photo);
+    return !bodyHtml.includes(url+'"')&&!bodyHtml.includes(url+"'");
+  });
+  if(first)return first;
+  // Some archives show all their photos in the article, alongside links to other media.
+  const byUrl=new Map(photos.map(photo=>[mediaUrl(photo),photo]));
+  for(const [,url] of bodyHtml.matchAll(/<img\b[^>]*?\s+src\s*=\s*["'](\/media\/\d+)["']/gi)){
+    if(byUrl.has(url))return byUrl.get(url);
+  }
+  return cover(row);
+}
 function meetingDto(row){
   const m=row.meeting;if(!m?.start)return null;
   const endDate=m.allDay?followingDay(day(m.end||m.start)):day(m.end||m.start);
@@ -17,15 +35,16 @@ function meetingDto(row){
   return {slug:row.slug,title:row.title,category:row.category||'Vie du club',summary:summary(row),body:row.body||'',bodyHtml:html(row),image:mediaUrl(cover(row)),start:m.start,end,allDay:m.allDay,startDate:day(m.start),endDate,location:m.location||'',participationUrl:m.participationUrl,participationLabel:m.participationLabel,deadline:m.deadline,eventState:m.eventState||'prévu',tags:m.tags||[],calendarUid:m.calendarUid||row.documentId+'@vertical-cotiere',updatedAt:row.updatedAt,legacySlug:row.legacyType==='event'?row.legacySlug:undefined};
 }
 function publicationDto(row,{detail=false,index={photos:{},assets:{}}}={}){
-  const picture=cover(row);
+  const picture=albumThumbnail(row);
   const result={slug:row.slug,title:row.title,date:row.date,category:row.category||'Vie du club',summary:summary(row),image:mediaUrl(picture),imageAlt:picture?.alternativeText||'',imagePosition:imagePosition(picture),photoCount:row.photos?.length||0,meeting:meetingDto(row)};
+  result.imageSrcset=imageSrcset(picture);
   if(detail){
     const legacy=new Map(Object.entries(index.photos||{}).map(([old,id])=>[Number(id),Number(old)]));
     const aliases=new Map(Object.values(index.assets||{}).filter(a=>a.documentSlug).map(a=>[a.mediaId,'/document-files/'+a.documentSlug]));
     result.body=row.body||'';result.bodyHtml=html(row);
-    result.photos=(row.photos||[]).map(f=>({id:f.id,legacyId:legacy.get(f.id),title:f.caption||f.alternativeText||f.name,src:mediaUrl(f),thumb:mediaUrl(f)+'?variant=thumbnail',width:f.width,height:f.height,...(f.addedBy?{addedBy:f.addedBy}:{})}));
+    result.photos=(row.photos||[]).map(f=>({id:f.id,legacyId:legacy.get(f.id),title:f.caption||f.alternativeText||f.name,src:mediaUrl(f),thumb:mediaUrl(f)+'?variant=thumbnail',srcset:imageSrcset(f),width:f.width,height:f.height,...(f.addedBy?{addedBy:f.addedBy}:{})}));
     result.attachments=(row.attachments||[]).filter(f=>!result.bodyHtml.includes('/media/'+f.id)&&(!aliases.has(f.id)||!result.bodyHtml.includes(aliases.get(f.id)))).map(mediaDto);
   }
   return result;
 }
-module.exports={publicationDto,meetingDto};
+module.exports={publicationDto,meetingDto,albumThumbnail};

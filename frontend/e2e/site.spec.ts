@@ -204,6 +204,106 @@ test('albums publics, visionneuse et téléchargement local', async ({page,reque
   expect(legacy.status()).toBe(200)
 })
 
+test('la zone de visualisation se redimensionne et garde sa taille en naviguant', async ({page,request})=>{
+  await page.setViewportSize({width:1440,height:960});
+  const albums=await (await request.get('/api/albums')).json();
+  const album=albums.find((item:{count:number})=>item.count>=2);
+  await page.goto('/albums/'+album.slug);
+  await page.getByRole('button',{name:/Ouvrir la photo 1 :/}).click();
+  const dialog=page.getByRole('dialog',{name:'Aperçu de la photo'});
+  const area=dialog.locator('.photo-viewport');
+  const size=()=>area.evaluate(el=>[el.clientWidth,el.clientHeight]);
+  const initial=await size();
+  const grip=(await dialog.locator('.photo-resize-handle').boundingBox())!;
+  const x=grip.x+grip.width/2, y=grip.y+grip.height/2;
+  await page.mouse.move(x,y);
+  await page.mouse.down();
+  await page.mouse.move(x-90,y-65,{steps:5});
+  await page.mouse.up();
+  const smaller=await size();
+  expect(smaller[0]).toBeLessThan(initial[0]!);
+  expect(smaller[1]).toBeLessThan(initial[1]!);
+  await dialog.getByRole('button',{name:'Agrandir la zone de visualisation'}).click();
+  const chosen=await size();
+  expect(chosen[0]).toBeGreaterThan(smaller[0]!);
+  expect(chosen[1]).toBeGreaterThan(smaller[1]!);
+  await dialog.getByRole('button',{name:'Suivante →'}).click();
+  await expect(dialog).toContainText('2 /');
+  expect(await size()).toEqual(chosen);
+  await page.keyboard.press('ArrowLeft');
+  await expect(dialog).toContainText('1 /');
+  expect(await size()).toEqual(chosen);
+  await expect(area.locator('img')).toHaveCSS('object-fit','contain');
+  const enlarge=dialog.getByRole('button',{name:'Agrandir la zone de visualisation'});
+  for(const screen of [{width:1440,height:960},{width:844,height:390},{width:390,height:650}]){
+    await page.setViewportSize(screen);
+    const clicks=Math.ceil((screen.height-(await size())[1]!)/48);
+    for(let i=0;i<clicks;i++)await enlarge.click();
+    const image=(await area.locator('img').boundingBox())!;
+    expect(image.y).toBeGreaterThanOrEqual(0);
+    expect(image.y).toBeLessThanOrEqual(5);
+    expect(screen.height-image.y-image.height).toBeGreaterThanOrEqual(0);
+    expect(screen.height-image.y-image.height).toBeLessThanOrEqual(5);
+    expect(await dialog.evaluate(el=>el.scrollHeight-el.clientHeight)).toBe(0);
+    await dialog.getByRole('button',{name:'Suivante →'}).click();
+    expect(await area.locator('img').boundingBox()).toEqual(image);
+    await dialog.getByRole('button',{name:'← Précédente'}).click();
+  }
+  const mobile=await size();
+  await dialog.getByRole('button',{name:'Réduire la zone de visualisation'}).press('Enter');
+  expect((await size())[1]).toBeLessThan(mobile[1]!);
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toBeVisible();
+});
+
+
+test('la molette zoome sur un détail en gardant le cadre du diaporama fixe', async ({ page, request }) => {
+  const albums = await (await request.get('/api/albums')).json();
+  const album = albums.find((item: { count: number }) => item.count >= 2);
+  await page.goto('/albums/' + album.slug);
+  await page.getByRole('button', { name: /Ouvrir la photo 1 :/ }).click();
+  const dialog = page.getByRole('dialog');
+  const frame = dialog.locator('.photo-viewport');
+  const img = frame.locator('img');
+  const toolbar = frame.getByRole('group', { name: 'Commandes du diaporama' });
+  await img.evaluate((el: HTMLImageElement) => el.decode());
+  const box = (await frame.boundingBox())!;
+  const controls = await toolbar.boundingBox();
+  const scroll = await page.evaluate(() => window.scrollY);
+  const limitAxis = await img.evaluate((el: HTMLImageElement) =>
+    el.clientWidth / el.naturalWidth < el.clientHeight / el.naturalHeight ? 'x' : 'y');
+  const transform = () => img.evaluate(el => {
+    const matrix = new DOMMatrixReadOnly(getComputedStyle(el).transform);
+    return { scale: matrix.a, x: matrix.e, y: matrix.f };
+  });
+  const pointerOffset = 25;
+  const x = box.x + box.width / 2 + pointerOffset;
+  const y = box.y + box.height / 2 + pointerOffset;
+  await page.mouse.move(x, y);
+  await page.mouse.wheel(0, -180);
+  await expect.poll(async () => (await transform()).scale).toBeGreaterThan(1);
+  const zoomed = await transform();
+  expect(Math.abs(zoomed[limitAxis] - pointerOffset * (1 - zoomed.scale))).toBeLessThan(1);
+  await page.mouse.down();
+  await page.mouse.move(x + 20, y + 20);
+  await page.mouse.up();
+  await expect.poll(async () => (await transform())[limitAxis]).toBeCloseTo(zoomed[limitAxis] + 20, 0);
+  await page.mouse.wheel(0, -3000);
+  await expect.poll(async () => (await transform()).scale).toBe(5);
+  expect(await frame.boundingBox()).toEqual(box);
+  expect(await toolbar.boundingBox()).toEqual(controls);
+  expect(await dialog.evaluate(el => [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight])).toEqual([0, 0]);
+  expect(await page.evaluate(() => window.scrollY)).toBe(scroll);
+  await page.mouse.wheel(0, 3000);
+  const fitted = { scale: 1, x: 0, y: 0 };
+  await expect.poll(transform).toEqual(fitted);
+  await page.mouse.wheel(0, -200);
+  await expect.poll(async () => (await transform()).scale).toBeGreaterThan(1);
+  await dialog.getByRole('button', { name: 'Suivante →' }).click();
+  await expect(dialog).toContainText('2 /');
+  expect(await transform()).toEqual(fitted);
+  expect(await frame.boundingBox()).toEqual(box);
+});
 
 test('documents du club et nouvelle photo des cours administrés par Strapi',async({page,request})=>{
   const data=await(await request.get('/api/content')).json();
@@ -230,12 +330,15 @@ test('documents du club et nouvelle photo des cours administrés par Strapi',asy
 });
 
 
-test('miniatures des cartes et revalidation des médias sans retransfert',async({page,request})=>{
+test('couvertures des publications, miniatures des activités et revalidation des médias',async({page,request})=>{
   await page.goto('/');
-  const cards=page.locator('.activity-card img, .publication-card img');
-  expect(await cards.count()).toBeGreaterThan(0);
-  for(const card of await cards.all())await expect(card).toHaveAttribute('src',/^\/media\/\d+\?variant=thumbnail$/);
-  const url=(await cards.first().getAttribute('src'))!;
+  const activities=page.locator('.activity-card img');
+  expect(await activities.count()).toBeGreaterThan(0);
+  for(const image of await activities.all())await expect(image).toHaveAttribute('src',/^\/media\/\d+\?variant=thumbnail$/);
+  const covers=page.locator('.publication-card img');
+  expect(await covers.count()).toBeGreaterThan(0);
+  for(const image of await covers.all())await expect(image).toHaveAttribute('src',/^\/media\/\d+$/);
+  const url=(await activities.first().getAttribute('src'))!;
   const first=await request.get(url);expect(first.status()).toBe(200);
   const etag=first.headers().etag;expect(etag).toBeTruthy();
   const cached=await request.get(url,{headers:{'If-None-Match':etag!}});

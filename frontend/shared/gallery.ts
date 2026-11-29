@@ -4,6 +4,7 @@ export interface AlbumPhoto {
   title: string;
   src: string;
   thumb: string;
+  srcset?: string;
   width: number;
   height: number;
   addedBy?: string;

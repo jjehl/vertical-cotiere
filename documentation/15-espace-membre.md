@@ -157,8 +157,8 @@ cliquer sur **Réorganiser les photos**. Glisser les photos, ou utiliser les bou
 pour les avancer, les reculer ou les placer en premier, puis **Enregistrer l’ordre**.
 **Annuler** conserve l’ordre précédent. L’ordre concerne les photos éditoriales
 et communautaires et reste conservé après une nouvelle publication du texte.
-La première photo sert de couverture si aucune couverture spécifique n’a été
-choisie dans Strapi. Réordonner ne publie pas les changements en brouillon.
+La première photo de la galerie sert de vignette dans la liste des albums et
+sur l’accueil. Réordonner ne publie pas les changements en brouillon.
 Si les photos ont changé dans un autre onglet, recharger la publication avant de
 réessayer pour éviter d’écraser ces changements.
 

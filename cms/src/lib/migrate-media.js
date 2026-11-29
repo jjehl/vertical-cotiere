@@ -45,6 +45,14 @@ module.exports = async function migrateMedia(strapi) {
       const thumb=await sharp(thumbPath).metadata();
       const thumbStat=await fs.stat(thumbPath);
       data.formats={thumbnail:{name:'thumbnail_'+name,hash:thumbHash,ext:thumbExt,mime:mime.lookup(thumbExt),width:thumb.width,height:thumb.height,size:thumbStat.size/1000,url:'/uploads/'+thumbHash+thumbExt}};
+      if(thumbnail) {
+        const previewHash='album_small_'+hash;
+        const preview=await sharp(source,{failOn:'none'}).rotate()
+          .resize({width:1440,height:2160,fit:'inside',withoutEnlargement:true})
+          .jpeg({quality:90,mozjpeg:true}).toFile(path.join(uploadRoot,previewHash+'.jpg'));
+        data.formats.small={name:'small_'+name,hash:previewHash,ext:'.jpg',mime:'image/jpeg',
+          width:preview.width,height:preview.height,size:preview.size/1000,url:'/uploads/'+previewHash+'.jpg'};
+      }
       data.caption=name.replace(/\.[^.]+$/,'');
     }
     return strapi.db.query('plugin::upload.file').create({data});

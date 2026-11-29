@@ -16,7 +16,9 @@ const {data:publication,error,refresh}=await useFetch(`/api/publications/${encod
 if(error.value?.statusCode===404)throw createError({statusCode:404,statusMessage:'Publication introuvable'});
 const meeting=computed(()=>publication.value?.meeting);
 const photos=computed(()=>publication.value?.photos.filter(p=>!publication.value?.bodyHtml.includes(p.src+'"')&&!publication.value?.bodyHtml.includes(p.src+"'"))||[]);
-async function refreshPhotos(){await refresh();await refreshPhotoOwnership();}
+async function refreshPhotos(){
+  await Promise.all([refresh(),refreshPhotoOwnership(),refreshNuxtData('club-content')]);
+}
 async function photoDeleted(){photoMessage.value='Votre photo a été supprimée.';await refreshPhotos();}
 function setReordering(active:boolean){reordering.value=active;orderError.value='';if(active)photoMessage.value='';}
 async function savePhotoOrder(ids:number[]){

@@ -16,15 +16,29 @@ Les publications avec au moins deux photos dans **Photos** apparaissent dans
 Une image de couverture ou une seule photo ne constitue pas un album. Les trois
 dernières publications avec au moins deux photos apparaissent aussi automatiquement
 dans **La vie au sommet** sur l’accueil.
-La première photo sert de couverture. Son ordre est modifiable dans le sélecteur.
+La vignette de l’album montre la première photo de la galerie. Pour changer la
+vignette, placer la photo souhaitée en premier et enregistrer l’ordre.
 Une publication sans photo affiche simplement son texte ; aucun visuel n’est requis.
 Plusieurs photos constituent une galerie avec visionneuse et téléchargement de l’original.
+
+Pour les prochains albums, téléverser les fichiers originaux dans **Photos**.
+Le site sélectionne automatiquement un aperçu assez grand pour le cadre et utilise
+l’original quand les versions réduites sont trop petites. Le navigateur adapte
+la résolution à l’écran. Le filigrane du club occupe 13 % de la largeur des
+couvertures et des vignettes. La visionneuse ouvre le fichier original.
+Dans le diaporama, tirer le coin inférieur droit du cadre ou utiliser les boutons
+**−** et **+** en haut à droite pour régler sa taille. Le cadre peut occuper presque
+toute la hauteur de la fenêtre. Les flèches sur les côtés permettent de changer de
+photo en gardant la taille choisie. Sur une photo, la molette permet de zoomer
+sur un détail dans le cadre. Faire glisser la photo agrandie pour explorer les
+détails. La photo suivante s’ouvre en vue entière.
 
 La date de publication et l’adresse de la page sont générées automatiquement.
 L’adresse reste stable lorsqu’on change le titre. Il n’y a pas de résumé à
 rédiger séparément : l’aperçu est extrait du texte. **Catégorie** est obligatoire :
 choisir **Cours**, **Compétition**, **Sortie**, **Stage** ou **Vie du club**.
-La valeur par défaut est **Vie du club**. **Autre photo de couverture** reste facultative.
+La valeur par défaut est **Vie du club**. **Autre photo de couverture** permet
+d’illustrer un rendez-vous ou une publication sans galerie.
 
 ## Ajouter un rendez-vous à l’agenda
 

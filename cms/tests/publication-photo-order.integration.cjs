@@ -33,11 +33,13 @@ module.exports=async({app,request,publication,token,otherToken,user,basic,contri
   assert.equal(login.status,200,JSON.stringify(login.body));const adminToken=login.body.jwt;
   assert.equal((await request(path,null,adminToken)).body.canReorder,true);
   assert.equal((await request(path,{ids:original,previousIds:reversed},adminToken,'PUT')).status,200);
-  const fixture=await docs.create({data:{title:'Test ordre et brouillon',body:'Texte public',category:'Vie du club',photos:original.slice(0,2)},status:'published'});
+  const fixture=await docs.create({data:{title:'Test ordre et brouillon',body:'Texte public',category:'Vie du club',photos:original.slice(0,2),coverImage:original[0]},status:'published'});
   const fixturePath='/api/member/publications/'+fixture.slug+'/photos';
   await docs.update({documentId:fixture.documentId,data:{body:'Texte privé en brouillon'}});
   const fixtureOrder=original.slice(0,2).reverse();
   const fixtureSaved=await request(fixturePath,{ids:fixtureOrder,previousIds:original.slice(0,2)},adminToken,'PUT');assert.equal(fixtureSaved.status,200,JSON.stringify(fixtureSaved.body));
+  const card=(await request('/api/site-content')).body.publications.find(item=>item.slug===fixture.slug);
+  assert.equal(card.image,'/media/'+fixtureOrder[0]);
   assert.equal((await request('/api/publications/'+fixture.slug)).body.body,'Texte public');
   await docs.publish({documentId:fixture.documentId});
   assert.deepEqual((await request('/api/publications/'+fixture.slug)).body.photos.map(photo=>photo.id),fixtureOrder);

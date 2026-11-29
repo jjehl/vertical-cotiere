@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type {MemberPhoto,MemberPreview,MemberSource} from '#shared/member';
+import {albumFileTypes,albumUploadHelp,albumUploadError} from '#shared/album-upload';
 const props=defineProps<{documentId?:string}>();
 const {api}=useMember();
 const interactive=useInteractive();
@@ -22,9 +23,8 @@ function invalidate(){preview.value=null;question.value='';saved.value=null;erro
 async function run(label:string,operation:()=>Promise<void>){if(busy.value)return;busy.value=label;error.value='';try{await operation();}catch(value){error.value=memberError(value);}finally{busy.value='';}}
 async function upload(event:Event){
   const input=event.target as HTMLInputElement;const files=Array.from(input.files||[]);input.value='';if(!files.length)return;
-  if(files.length+photos.value.length>30){error.value='30 photos maximum par publication.';return;}
-  if(files.some(file=>file.size>20*1024*1024)||files.reduce((sum,file)=>sum+file.size,0)>25*1024*1024){error.value='20 Mo maximum par photo et 25 Mo par import.';return;}
-  invalidate();await run('Import des photos…',async()=>{const body=new FormData();files.forEach(file=>body.append('files',file));photos.value.push(...(await api<MemberPhoto[]>('/api/member/photos',{method:'POST',body})).map(photo=>({...photo,url:'/api/member/photos/'+photo.id})));});
+  error.value=albumUploadError(files,photos.value.length);if(error.value)return;
+  invalidate();await run('Import des fichiers…',async()=>{const body=new FormData();files.forEach(file=>body.append('files',file));photos.value.push(...(await api<MemberPhoto[]>('/api/member/photos',{method:'POST',body})).map(photo=>({...photo,url:'/api/member/photos/'+photo.id})));});
 }
 async function prepare(){invalidate();await run('Préparation de la proposition…',async()=>{
   const result=await api<MemberPreview&{question?:string}>('/api/member/assistant/prepare',{method:'POST',timeout:150000,body:{instruction:instruction.value,...(editing?{documentId:props.documentId,version:source.value!.version}:{photos:photos.value.map(photo=>photo.id)})}});
@@ -48,8 +48,8 @@ async function confirm(mode:'draft'|'publish'){if(!preview.value)return;await ru
       <p class="fine-print">Contenu du brouillon enregistré, utilisé comme point de départ pour votre demande.</p>
       <MemberPublicationPreview :publication="source.data" compact/>
       <details v-if="photos.length" class="member-source-photos">
-        <summary>{{photos.length}} photo{{photos.length>1?'s':''}} jointe{{photos.length>1?'s':''}} · Voir les photos conservées</summary>
-        <ul class="member-photos"><li v-for="photo in photos" :key="photo.id"><img :src="photo.url" alt="" width="60" height="60" loading="lazy"><span>{{photo.name}}</span></li></ul>
+        <summary>{{photos.length}} fichier{{photos.length>1?'s':''}} · Voir les photos et vidéos conservées</summary>
+        <ul class="member-photos"><li v-for="photo in photos" :key="photo.id"><span v-if="photo.mime?.startsWith('video/')">▶ Vidéo</span><img v-else :src="photo.url" alt="" width="60" height="60" loading="lazy"><span>{{photo.name}}</span></li></ul>
       </details>
       <p v-else class="fine-print">Aucune photo jointe.</p>
     </section>
@@ -60,9 +60,9 @@ async function confirm(mode:'draft'|'publish'){if(!preview.value)return;await ru
         <form class="member-form" :aria-busy="!!busy" @submit.prevent="prepare">
           <label for="member-instruction">{{editing?'Que souhaitez-vous modifier ?':'Que souhaitez-vous partager ?'}}<textarea id="member-instruction" v-model="instruction" required maxlength="6000" rows="8" :disabled="!!busy||!interactive" :placeholder="editing?'Décale la sortie au 23 mai et précise qu’il faut apporter un casque.':'Une sortie falaise le 16 mai 2027, de 9 h à 17 h à Vertrieu. Prévoir un pique-nique.'" @input="invalidate"/></label>
           <p class="fine-print">Pour un rendez-vous, précisez la date, les horaires et le lieu. Seul le texte est envoyé à l’assistant, pas les photos.</p>
-          <label v-if="!editing" for="member-photos">Photos (facultatif)<input id="member-photos" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple :disabled="!!busy||!interactive" @change="upload"></label>
-          <p v-if="!editing" class="fine-print">JPEG, PNG, WebP ou AVIF. 30 photos maximum, 20 Mo par photo et 25 Mo par import.</p>
-          <ul v-if="!editing&&photos.length" class="member-photos"><li v-for="photo in photos" :key="photo.id"><img :src="photo.url" alt="" width="60" height="60"><span>{{photo.name}}</span><button type="button" :disabled="!!busy||!interactive" :aria-label="'Retirer '+photo.name" @click="invalidate();photos=photos.filter(item=>item.id!==photo.id)">Retirer</button></li></ul>
+          <label v-if="!editing" for="member-photos">Photos et vidéos (facultatif)<input id="member-photos" type="file" :accept="albumFileTypes" multiple :disabled="!!busy||!interactive" @change="upload"></label>
+          <p v-if="!editing" class="fine-print">{{albumUploadHelp}}</p>
+          <ul v-if="!editing&&photos.length" class="member-photos"><li v-for="photo in photos" :key="photo.id"><span v-if="photo.mime?.startsWith('video/')">▶ Vidéo</span><img v-else :src="photo.url" alt="" width="60" height="60"><span>{{photo.name}}</span><button type="button" :disabled="!!busy||!interactive" :aria-label="'Retirer '+photo.name" @click="invalidate();photos=photos.filter(item=>item.id!==photo.id)">Retirer</button></li></ul>
           <button type="submit" class="button button-dark member-prepare" :disabled="!!busy||!interactive||!status?.configured||!status?.canCreate||(editing&&!source)||!instruction.trim()">
             <span v-if="preparing" class="member-spinner" aria-hidden="true"/>
             {{preparing?'En attente de l’IA…':'Préparer la proposition'}}
@@ -85,7 +85,7 @@ async function confirm(mode:'draft'|'publish'){if(!preview.value)return;await ru
           <section v-if="preview.original" class="member-before"><h3>Avant modification</h3><MemberPublicationPreview :publication="preview.original"/></section>
           <h3 v-if="editing">Proposition de modification</h3>
           <MemberPublicationPreview :publication="preview.data"/>
-          <p>{{preview.data.photos?.length||0}} photo(s) jointe(s).</p>
+          <p>{{preview.data.photos?.length||0}} fichier(s) joint(s).</p>
           <p class="fine-print">Relisez les faits, les dates et les heures françaises. Aucune modification n’est enregistrée avant votre confirmation. L’aperçu expire après 15 minutes.</p>
           <div class="member-actions"><button type="button" class="button button-outline" :disabled="!!busy||!interactive" @click="confirm('draft')">Enregistrer le brouillon</button><button v-if="preview.canPublish" type="button" class="button button-dark" :disabled="!!busy||!interactive" @click="confirm('publish')">Confirmer et publier</button></div>
         </div>

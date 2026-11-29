@@ -49,11 +49,14 @@ const connection={host:process.env.DATABASE_HOST,user:process.env.DATABASE_USERN
     const photo=await file('sync-photo.png',png,'image/png',{x:100,y:45}),community=await file('sync-community.png',png,'image/png'),attachment=await file('sync.pdf',pdf,'application/pdf');
     const docs=app.documents('api::publication.publication');
     const source=await docs.create({data:{title:'Sortie transférée',slug:'sortie-sync',body:'Version publiée',category:'Sortie',photos:[photo.id],coverImage:photo.id,legacyBody:'Version publiée',legacyHtml:'<p>Photo <img src="/media/'+photo.id+'"><a href="/media/'+attachment.id+'">Document intégré</a></p>',meeting:{start:'2027-06-01T08:00:00.000Z',calendarUid:'identite-source@club'}},status:'published'});
-    await docs.update({documentId:source.documentId,data:{body:'Brouillon privé'}});
+    await app.db.query('api::publication.publication').updateMany({where:{documentId:source.documentId},data:{photoRotations:{[photo.id]:90}}});
+    await docs.update({documentId:source.documentId,data:{body:'Brouillon privé',photoRotations:{[photo.id]:180,[community.id]:270}}});
     await app.db.query('api::member-upload.member-upload').create({data:{owner:user.id,file:community.id,publicationDocumentId:source.documentId}});
     const exported=await request('export?pageSize=1',null,sourceToken);assert.equal(exported.status,200,JSON.stringify(exported.body));
     const publication=exported.body.publications[0];assert.equal(publication.draft.body,'Brouillon privé');assert.equal(publication.published.body,'Version publiée');
     assert.equal(publication.published.photos.length,2);assert.equal(publication.files.length,3);
+    assert.deepEqual(publication.published.photoRotations,{[photo.id]:90});
+    assert.deepEqual(publication.draft.photoRotations,{[photo.id]:180,[community.id]:270});
     assert(!JSON.stringify(publication).includes('sync@local.invalid'));assert(!JSON.stringify(publication).includes('memberAuthor'));
     const original=await fetch(base+'/api/content-sync/files/'+photo.id,{headers:{Authorization:'Bearer '+sourceToken}});
     assert.equal(original.status,200);assert.deepEqual(Buffer.from(await original.arrayBuffer()),bytes.get(String(photo.id)));
@@ -94,6 +97,8 @@ const connection={host:process.env.DATABASE_HOST,user:process.env.DATABASE_USERN
     let draft=await docs.findOne({documentId,populate:{photos:true,meeting:true}});
     assert.equal(published.body,'Version publiée');assert.equal(draft.body,'Brouillon privé');assert.equal(published.photos.length,2);assert.equal(published.attachments.length,1);
     assert.notEqual(published.photos[0].id,photo.id);assert(published.legacyHtml.includes('/media/'+published.photos[0].id));
+    assert.deepEqual(published.photoRotations,{[published.photos[0].id]:90});
+    assert.deepEqual(draft.photoRotations,{[draft.photos[0].id]:180,[draft.photos[1].id]:270});
     assert.equal(published.meeting.calendarUid,'identite-source@club');assert.equal(published.date,publication.published.date);
     const publicFile=await fetch(base+'/api/site-files/'+published.attachments[0].id);
     assert.equal(publicFile.status,200); // An inline-only source file is publicly accessible after import.
@@ -130,6 +135,7 @@ const connection={host:process.env.DATABASE_HOST,user:process.env.DATABASE_USERN
     const plain=structuredClone(publication);
     plain.documentId='draft-only-source';plain.files=[];plain.published=null;
     Object.assign(plain.draft,{slug:'brouillon-sync',title:'Brouillon transféré',photos:[],attachments:[],coverImage:null,legacyBody:null,legacyHtml:null});
+    delete plain.draft.photoRotations;
     const privateResult=await request('import',{publication:plain},targetToken);assert.equal(privateResult.body.action,'create');
     assert.equal(await docs.findOne({documentId:privateResult.body.documentId,status:'published'}),null);
     const adoptionTarget=await docs.create({data:{title:'Fiche à rapprocher',slug:'adoption-sync',category:'Vie du club'}});

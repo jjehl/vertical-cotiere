@@ -11,13 +11,12 @@ fiche. Il n’y a plus d’album à créer séparément pour raconter une sortie
 3. Ajouter éventuellement des **Photos** et des **Documents joints** dans la médiathèque.
 4. Enregistrer puis **Publier**.
 
-Les publications avec au moins deux photos dans **Photos** apparaissent dans
-[La vie du club](http://localhost:3000/vie-du-club), qui présente les albums photo.
-Une image de couverture ou une seule photo ne constitue pas un album. Les trois
-dernières publications avec au moins deux photos apparaissent aussi automatiquement
-dans **La vie au sommet** sur l’accueil.
-La vignette de l’album montre la première photo de la galerie. Pour changer la
-vignette, placer la photo souhaitée en premier et enregistrer l’ordre.
+Dans **Photos**, on peut mélanger photos et vidéos. À partir de deux éléments,
+la publication apparaît dans [La vie du club](http://localhost:3000/vie-du-club).
+Les trois albums les plus récents apparaissent aussi dans **La vie au sommet** sur l’accueil.
+La première photo ou vidéo de la galerie fournit la vignette. Pour en changer,
+placer le média souhaité en premier et enregistrer l’ordre.
+Les vidéos s’ouvrent dans le diaporama avec les commandes de lecture du navigateur.
 Une publication sans photo affiche simplement son texte ; aucun visuel n’est requis.
 Plusieurs photos constituent une galerie avec visionneuse et téléchargement de l’original.
 
@@ -60,7 +59,7 @@ Ce bloc est l’option d’ajout à l’agenda : aucune seconde fiche n’est cr
 - L’**État du rendez-vous** peut être prévu, complet, annulé ou reporté.
 
 Après publication, la même fiche est visible dans l’agenda et, si elle contient
-au moins deux photos, dans La vie du club. Les prochains
+au moins deux photos ou vidéos au total, dans La vie du club. Les prochains
 rendez-vous de l’accueil, les exports ICS et les abonnements lisent cette donnée.
 Les horaires s’affichent dans le fuseau **Europe/Paris**. Sans heure de fin, aucune
 durée n’est inventée. Les fins antérieures au début et les liens de participation
@@ -89,7 +88,7 @@ brouillon, téléverser un nouveau fichier dans le brouillon de la publication.
 
 Le menu principal contient **Le club**, **L’agenda**, **La vie du club**, avec le
 bouton **Rejoindre le club**. Les trois activités restent mises en avant sur
-l’accueil. La vie du club propose une recherche parmi les publications avec au moins deux photos et en
+l’accueil. La vie du club propose une recherche parmi les albums et en
 affiche 24 à la fois,
 puis un bouton pour les précédentes. Il n’y a pas d’onglet séparé pour les photos.
 

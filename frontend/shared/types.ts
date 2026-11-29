@@ -45,9 +45,12 @@ export interface PublicationSummary {
   date:string|null;
   image:string;
   imageSrcset?:string;
+  imageRotation?:number;
   imageAlt:string;
   imagePosition:string;
   photoCount:number;
+  videoCount?:number;
+  coverIsVideo?:boolean;
   meeting:ClubEvent|null;
 }
 export interface Publication extends PublicationSummary {

@@ -153,7 +153,7 @@ async function importPublication(app,publication,options){
     if(result.action==='conflict')return publicPlan(result);
     if(result.missingFiles.length)fail(409,'Transférer les fichiers manquants avant la publication.');
     const docs=app.documents(uid);let documentId=result.documentId;
-    const writeData=data=>({...data,photos:data.photos.map(Number),attachments:data.attachments.map(Number),coverImage:data.coverImage?Number(data.coverImage):null});
+    const writeData=data=>({...data,photos:data.photos.map(Number),attachments:data.attachments.map(Number),coverImage:data.coverImage?Number(data.coverImage):null,photoRotations:data.photoRotations??null});
     if(result.action!=='unchanged'){
       const publishedChanged=result.merged.published&&!model.equal(result.current.published,result.merged.published);
       const first=result.merged.published||result.merged.draft;

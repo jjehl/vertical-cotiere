@@ -15,20 +15,34 @@ async function assistant(ctx,action) {
 }
 async function uploadPhotos(ctx,user,publicationDocumentId=null) {
   const files=[ctx.request.files?.files].flat().filter(Boolean);
-  if(!files.length||files.length>30)throw new errors.ValidationError('Sélectionner entre 1 et 30 photos.');
-  if(files.reduce((total,file)=>total+file.size,0)>25*1024*1024)throw new errors.ValidationError('Importer au maximum 25 Mo de photos à la fois.');
+  const total=files.reduce((sum,file)=>sum+file.size,0);
+  if(!files.length||files.length>30||total>50*1024*1024)throw new errors.ValidationError('Sélectionner au maximum 30 fichiers et 50 Mo par envoi.');
+  const {fileTypeFromFile}=await import('file-type');
+  let hasVideo=false;
   const sharp=require('sharp');const formats={jpeg:'image/jpeg',png:'image/png',webp:'image/webp',avif:'image/avif'};
   for(const file of files) {
+    const detected=await fileTypeFromFile(file.filepath).catch(()=>undefined);
+    if(detected?.mime==='video/mp4'||detected?.mime==='video/webm'){
+      hasVideo=true;
+      file.mimetype=detected.mime;
+      // The storage provider also uses the extension to serve the original.
+      file.originalFilename=require('node:path').parse(file.originalFilename||'video').name+'.'+detected.ext;
+      continue;
+    }
     if(file.size>20*1024*1024)throw new errors.ValidationError('Une photo ne doit pas dépasser 20 Mo.');
-    let metadata;try{metadata=await sharp(file.filepath,{limitInputPixels:40000000}).metadata();}catch{throw new errors.ValidationError('Photo invalide. Formats : JPEG, PNG, WebP ou AVIF.');}
+    let metadata;try{metadata=await sharp(file.filepath,{limitInputPixels:40000000}).metadata();}catch{throw new errors.ValidationError('Fichier invalide. Choisissez une photo JPEG, PNG, WebP ou AVIF, ou une vidéo MP4 ou WebM.');}
+    if(metadata.format==='heif'&&metadata.compression==='av1')metadata.format='avif';
     if(!formats[metadata.format]||!metadata.width||!metadata.height||metadata.width*metadata.height>40000000)throw new errors.ValidationError('Format ou dimensions de photo non pris en charge.');
     file.mimetype=formats[metadata.format];
   }
-  const service=strapi.plugin('upload').service('upload');let uploaded=[];
+  if(!hasVideo&&total>25*1024*1024)throw new errors.ValidationError('Importer au maximum 25 Mo de photos à la fois.');
+  const service=strapi.plugin('upload').service('upload');const uploaded=[];
   try {
-    uploaded=await service.upload({data:{},files});
-    for(const file of uploaded)await strapi.db.query('api::member-upload.member-upload').create({data:{owner:user.id,file:file.id,publicationDocumentId}});
-    ctx.body=uploaded.map(({id,name,url})=>({id,name,url}));
+    for(const file of files)uploaded.push(...await service.upload({data:{},files:file}));
+    await strapi.db.transaction(async()=>{
+      for(const file of uploaded)await strapi.db.query('api::member-upload.member-upload').create({data:{owner:user.id,file:file.id,publicationDocumentId}});
+    });
+    ctx.body=uploaded.map(({id,name,url,mime})=>({id,name,url,mime}));
   }catch(error){for(const file of uploaded)await service.remove(file).catch(()=>{});throw error;}
 }
 const directoryEdits=require('../../../lib/member-directory-edits');
@@ -69,7 +83,7 @@ module.exports={
     const reference=own||await strapi.db.query(uid).findOne({where:{memberAuthor:user.id,photos:id}});
     if(!reference)ctx.throw(403,'Cette photo ne fait pas partie de vos publications.');
     const file=await strapi.db.query('plugin::upload.file').findOne({where:{id}});
-    if(!file||!['image/jpeg','image/png','image/webp','image/avif','image/gif'].includes(file.mime))ctx.throw(404,'Photo introuvable.');
+    if(!file||!['image/jpeg','image/png','image/webp','image/avif','image/gif','video/mp4','video/webm'].includes(file.mime))ctx.throw(404,'Média introuvable.');
     ctx.body={id:file.id,name:file.name,mime:file.mime,storageUrl:file.url};
   },
   async photos(ctx){

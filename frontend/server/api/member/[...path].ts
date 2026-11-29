@@ -108,8 +108,8 @@ export default defineEventHandler(async (event):Promise<unknown>=>{
     if(poll&&((!poll[2]&&['GET','POST'].includes(method))||(poll[2]==='/register'&&method==='POST')||(poll[2]==='/members'&&method==='GET')))target='/api/member/publications/'+poll[1]+'/poll'+(poll[2]||'');
     if(!target)throw createError({statusCode:404,statusMessage:'Action introuvable.'});
     if(path==='photos'||(publicationPhotos&&method==='POST')) {
-      if(Number(getHeader(event,'content-length')||0)>26*1024*1024)throw createError({statusCode:413,statusMessage:'Importer au maximum 25 Mo de photos à la fois.'});
-      return proxyRequest(event,cms+target,{headers:{authorization:'Bearer '+token,cookie:''},fetchOptions:{redirect:'error'}});
+      if(Number(getHeader(event,'content-length')||0)>51*1024*1024)throw createError({statusCode:413,statusMessage:'Importer au maximum 50 Mo à la fois.'});
+      return proxyRequest(event,cms+target,{streamRequest:true,headers:{authorization:'Bearer '+token,cookie:''},fetchOptions:{redirect:'error'}});
     }
     const directoryQuery=path==='directory'?Object.fromEntries(['q','sort','direction','role','status','memberType','page','pageSize'].filter(key=>getQuery(event)[key]!==undefined).map(key=>[key,getQuery(event)[key]])):undefined;
     const response:unknown=await $fetch<unknown>(cms+target,{method:method as 'GET'|'POST'|'PUT'|'DELETE',headers:{authorization:'Bearer '+token},...(directoryQuery?{query:directoryQuery}:poll?.[2]==='/members'?{query:{q:getQuery(event).q}}:{}),...(['POST','PUT'].includes(method)?{body:await readBody(event)}:{}),timeout:path==='assistant/prepare'?135000:15000});

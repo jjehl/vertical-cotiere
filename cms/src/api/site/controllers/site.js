@@ -21,7 +21,10 @@ const publishedFile=async id=>{
 module.exports={
   async albums(ctx){
     const rows=await strapi.documents(publicationUid).findMany({status:'published',filters:{legacyType:'album'},populate:publicationPopulate,limit:1000});
-    ctx.body=(await withCommunityPhotos(strapi,rows)).map(row=>({slug:row.legacySlug,title:row.title,description:row.body,cover:mediaUrl(albumThumbnail(row)),count:row.photos?.length||0}));
+    ctx.body=(await withCommunityPhotos(strapi,rows)).map(row=>{
+      const cover=albumThumbnail(row);
+      return {slug:row.legacySlug,title:row.title,description:row.body,cover:mediaUrl(cover),coverIsVideo:cover?.mime?.startsWith('video/'),coverRotation:row.photoRotations?.[cover?.id],count:row.photos?.length||0};
+    });
   },
   async album(ctx){
     const row=await strapi.documents(publicationUid).findFirst({status:'published',filters:{legacyType:'album',legacySlug:ctx.params.slug},populate:publicationPopulate});

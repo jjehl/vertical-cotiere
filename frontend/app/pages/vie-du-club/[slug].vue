@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {dateLabel,eventDateLabel,canParticipate} from '#shared/dates';
+import type {PhotoRotationChange} from '#shared/gallery';
 const route=useRoute();
 const {profile,api,refresh:refreshMember}=useMember();
 const memberReady=ref(false);
@@ -17,19 +18,27 @@ if(error.value?.statusCode===404)throw createError({statusCode:404,statusMessage
 const meeting=computed(()=>publication.value?.meeting);
 const photos=computed(()=>publication.value?.photos.filter(p=>!publication.value?.bodyHtml.includes(p.src+'"')&&!publication.value?.bodyHtml.includes(p.src+"'"))||[]);
 async function refreshPhotos(){
-  await Promise.all([refresh(),refreshPhotoOwnership(),refreshNuxtData('club-content')]);
+  await Promise.all([refresh(),refreshPhotoOwnership(),refreshNuxtData(['club-content','home-content'])]);
 }
-async function photoDeleted(){photoMessage.value='Votre photo a été supprimée.';await refreshPhotos();}
-function setReordering(active:boolean){reordering.value=active;orderError.value='';if(active)photoMessage.value='';}
-async function savePhotoOrder(ids:number[]){
+async function photoDeleted(video:boolean){photoMessage.value=video?'Votre vidéo a été supprimée.':'Votre photo a été supprimée.';await refreshPhotos();}
+let previousIds:number[]=[];
+let visibleIds=new Set<number>();
+function setReordering(active:boolean){
+  reordering.value=active;orderError.value='';
+  if(active){
+    photoMessage.value='';
+    previousIds=publication.value?.photos.map(photo=>photo.id)||[];
+    visibleIds=new Set(photos.value.map(photo=>photo.id));
+  }
+}
+async function savePhotoOrder(ids:number[],rotations:PhotoRotationChange[]){
   if(savingOrder.value||!publication.value)return;
   savingOrder.value=true;orderError.value='';photoMessage.value='';
-  const previousIds=publication.value.photos.map(photo=>photo.id);
-  const visibleIds=new Set(photos.value.map(photo=>photo.id));let index=0;
+  let index=0;
   const completeOrder=previousIds.map(id=>visibleIds.has(id)?ids[index++]!:id);
   try{
-    await api('/api/member/publications/'+encodeURIComponent(publication.value.slug)+'/photos',{method:'PUT',body:{ids:completeOrder,previousIds}});
-    await refreshPhotos();photoMessage.value='L’ordre des photos a été enregistré.';
+    await api('/api/member/publications/'+encodeURIComponent(publication.value.slug)+'/photos',{method:'PUT',body:{ids:completeOrder,previousIds,rotations}});
+    await refreshPhotos();photoMessage.value=rotations.length?'Les modifications des photos ont été enregistrées.':'L’ordre des photos a été enregistré.';
   }catch(value){orderError.value=memberError(value);}
   finally{savingOrder.value=false;}
 }
@@ -49,7 +58,7 @@ useSeoMeta({title:()=>`${publication.value?.title||'La vie du club'} — Vertica
           <div v-else class="prose publication-text"><p v-for="(paragraph,i) in publication.body.split('\n\n')" :key="i">{{paragraph}}</p></div>
           <PublicationGallery :photos="photos" :show-empty="canAddPhotos" :can-reorder="canReorderPhotos" :saving-order="savingOrder" :order-error="orderError" @reorder="savePhotoOrder" @reordering="setReordering">
             <template #actions><PublicationPhotoUpload v-if="canAddPhotos&&!reordering" :slug="publication.slug" @uploaded="photoMessage='';refreshPhotos()"/></template>
-            <template #photo-actions="{photo}"><PublicationPhotoDelete v-if="!reordering&&ownPhotoIds.includes(photo.id)" :key="photo.id" :slug="publication.slug" :photo-id="photo.id" @deleted="photoDeleted"/></template>
+            <template #photo-actions="{photo}"><PublicationPhotoDelete v-if="!reordering&&ownPhotoIds.includes(photo.id)" :key="photo.id" :slug="publication.slug" :photo-id="photo.id" :video="photo.kind==='video'" @deleted="photoDeleted(photo.kind==='video')"/></template>
           </PublicationGallery>
           <p v-if="photoMessage" class="fine-print" role="status">{{photoMessage}}</p>
           <ContentAttachments :files="publication.attachments" :html="publication.bodyHtml"/>

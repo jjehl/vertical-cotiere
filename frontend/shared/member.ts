@@ -15,7 +15,7 @@ export interface MemberParticipationPoll {
 export interface ParticipationMember {id:number;name:string;registered:boolean}
 export interface ParticipationMemberSearch {members:ParticipationMember[];hasMore:boolean}
 export interface MemberPublication {documentId:string;title:string;body:string;category:string;updatedAt:string;published:boolean;url:string|null}
-export interface MemberPhoto {id:number;name:string;url:string}
+export interface MemberPhoto {id:number;name:string;url:string;mime?:string}
 export interface AssistantPublication {
   title:string;body:string;category:string;photos?:number[];
   meeting:null|{start:string;end?:string|null;deadline?:string|null;location?:string|null;participationUrl?:string|null;participationLabel?:string|null;allDay:boolean;eventState:string};

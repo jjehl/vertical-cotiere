@@ -20,7 +20,9 @@ function dataFromRow(row){
   if(!row)return null;
   const data=Object.fromEntries(fields.map(key=>[key,row[key]??null]));
   if(row.meeting)data.meeting=Object.fromEntries(meetingFields.map(key=>[key,row.meeting[key]??null]));
-  return {...data,photos:(row.photos||[]).map(f=>String(f.id)),attachments:(row.attachments||[]).map(f=>String(f.id)),coverImage:row.coverImage?String(row.coverImage.id):null};
+  const photos=(row.photos||[]).map(f=>String(f.id));
+  if(row.photoRotations)data.photoRotations=Object.fromEntries(photos.filter(id=>row.photoRotations[id]).map(id=>[id,row.photoRotations[id]]));
+  return {...data,photos,attachments:(row.attachments||[]).map(f=>String(f.id)),coverImage:row.coverImage?String(row.coverImage.id):null};
 }
 function validatePublication(value){
   const fail=message=>{throw new Error('Export invalide : '+message);};
@@ -40,7 +42,7 @@ function validatePublication(value){
   }
   for(const [version,data] of Object.entries({draft:value.draft,published:value.published})){
     if(data===null&&version==='published')continue;
-    if(!data||Object.keys(data).some(key=>![...fields,'photos','attachments','coverImage'].includes(key)))fail('champs de publication');
+    if(!data||Object.keys(data).some(key=>![...fields,'photos','attachments','coverImage','photoRotations'].includes(key)))fail('champs de publication');
     if(typeof data.title!=='string'||!data.title.trim()||data.title.length>1000||typeof data.slug!=='string'||!(/^[a-zA-Z0-9_-]{1,200}$/).test(data.slug)||!categories.includes(data.category))fail('titre, slug ou catégorie');
     for(const key of fields.filter(k=>k!=='meeting'))if(data[key]!==null&&(typeof data[key]!=='string'||data[key].length>2000000))fail(key);
     if(data.date&&!Number.isFinite(Date.parse(data.date)))fail('date');
@@ -50,6 +52,12 @@ function validatePublication(value){
       for(const key of ['start','end','deadline'])if((key==='start'||data.meeting[key])&&!Number.isFinite(Date.parse(data.meeting[key])))fail('date du rendez-vous');
     }
     for(const key of ['photos','attachments'])if(!Array.isArray(data[key])||data[key].some(id=>!seen.has(id)))fail('référence de fichier');
+    if(Object.hasOwn(data,'photoRotations')){
+      const rotations=data.photoRotations;
+      const photos=new Set(data.photos);
+      if(!rotations||typeof rotations!=='object'||Array.isArray(rotations)||
+        Object.entries(rotations).some(([id,angle])=>!photos.has(id)||![90,180,270].includes(angle)))fail('rotation de photo');
+    }
     if(data.coverImage!==null&&!seen.has(data.coverImage))fail('couverture');
     for(const key of ['body','legacyBody','legacyHtml'])for(const match of (data[key]||'').matchAll(mediaPattern()))if(!seen.has(match[1]))fail('fichier intégré absent');
   }
@@ -59,6 +67,7 @@ function mapData(data,mapping){
   if(!data)return null;
   const result={...data};
   for(const key of ['photos','attachments'])result[key]=data[key].map(id=>mapping.get(String(id)));
+  if(data.photoRotations)result.photoRotations=Object.fromEntries(Object.entries(data.photoRotations).map(([id,angle])=>[mapping.get(id),angle]));
   result.coverImage=data.coverImage===null?null:mapping.get(String(data.coverImage));
   for(const key of ['body','legacyBody','legacyHtml'])if(result[key])result[key]=result[key].replace(mediaPattern(),(_,id)=>'/media/'+mapping.get(id));
   return result;
@@ -77,6 +86,23 @@ function mergeVersion(incoming,sourceBase,current,targetBase,desired){
   for(const key of ['photos','attachments']){
     data[key]=[...new Set([...desired[key],...current[key]])];
     baseline[key]=data[key];
+  }
+  if(incoming.photoRotations){
+    const angles={...current.photoRotations},previous={...targetBase?.photoRotations};
+    // Incoming IDs are content hashes. Desired IDs at the same positions belong to the target.
+    incoming.photos.forEach((sourceId,index)=>{
+      const id=desired.photos[index],angle=incoming.photoRotations[sourceId]??0;
+      if(angle===(sourceBase?.photoRotations?.[sourceId]??0))return;
+      const local=angles[id]??0;
+      if(targetBase&&local!==(previous[id]??0)&&local!==angle){
+        conflicts.push('photoRotations.'+id);
+      }else if(angle){
+        angles[id]=angle;previous[id]=angle;
+      }else{
+        delete angles[id];delete previous[id];
+      }
+    });
+    data.photoRotations=angles;baseline.photoRotations=previous;
   }
   return {data,baseline,conflicts};
 }

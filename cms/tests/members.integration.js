@@ -90,6 +90,30 @@ const connection={host:process.env.DATABASE_HOST,user:process.env.DATABASE_USERN
     const directoryAdmin=await require('./member-directory.integration.cjs')({app,request,user,token,basic,contributor,password});
     const photoForm=(name='community.png',bytes=image)=>{const body=new FormData();body.append('files',new Blob([bytes],{type:'image/png'}),name);return body;};
     const photoPath='/api/member/publications/'+publication.slug+'/photos';
+    // Exercise real containers, including a video as the cover of a mixed album.
+    for(const [name,mime] of [['album.webm','video/webm'],['album.mp4','video/mp4']]){
+      const bytes=await fs.readFile(require('node:path').join(__dirname,'fixtures',name));
+      const form=new FormData();form.append('files',new Blob([bytes],{type:mime}),name);
+      const added=await request(photoPath,form,token);
+      assert.equal(added.status,200,JSON.stringify(added.body));
+      const video=added.body[0];assert.equal(video.mime,mime);
+      const readAlbum=async()=>(await request('/api/publications/'+publication.slug)).body;
+      const album=await readAlbum(),ids=album.photos.map(item=>item.id);
+      assert.equal(album.videoCount,1);assert.equal(album.photoCount,1);
+      assert.equal(album.photos.find(item=>item.id===video.id).kind,'video');
+      const order=[video.id,...ids.filter(id=>id!==video.id)];
+      assert.equal((await request(photoPath,{ids:order,previousIds:ids},token,'PUT')).status,200);
+      assert.equal((await readAlbum()).coverIsVideo,true);
+      assert.equal((await readAlbum()).image,'/media/'+video.id);
+      assert.equal((await request(photoPath,{ids:order,previousIds:order,rotations:[{id:video.id,from:0,to:90}]},token,'PUT')).status,400);
+      assert.equal((await request('/api/site-files/'+video.id)).body.mime,mime);
+      assert.equal((await request(photoPath+'/'+video.id,null,otherToken,'DELETE')).status,404);
+      assert.equal((await request(photoPath+'/'+video.id,null,token,'DELETE')).status,200);
+      assert.equal((await request('/api/site-files/'+video.id)).status,404);
+    }
+    const fakeVideo=new FormData();
+    fakeVideo.append('files',new Blob(['pas une vidéo'],{type:'video/mp4'}),'faux.mp4');
+    assert.equal((await request(photoPath,fakeVideo,token)).status,400);
     assert([401,403].includes((await request(photoPath,photoForm())).status));
     await users.edit(other.id,{role:basic.id});
     assert.equal((await request(photoPath,photoForm(),otherToken)).status,403);

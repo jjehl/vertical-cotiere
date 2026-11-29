@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import type { AlbumPhoto } from '#shared/gallery';
+import { isSideways, type AlbumPhoto } from '#shared/gallery';
 
-defineProps<{ photo: AlbumPhoto }>();
+const props = defineProps<{ photo: AlbumPhoto }>();
+const sideways = computed(() => isSideways(props.photo.rotation));
 const surface = ref<HTMLDivElement>();
 const image = ref<HTMLImageElement>();
 const scale = ref(1);
@@ -18,10 +19,12 @@ function positionImage(x: number, y: number) {
   const img = image.value;
   if (!frame || !img?.naturalWidth || !img.naturalHeight) return;
   const { width, height } = frame.getBoundingClientRect();
-  const fit = Math.min(width / img.naturalWidth, height / img.naturalHeight);
+  const photoWidth = sideways.value ? img.naturalHeight : img.naturalWidth;
+  const photoHeight = sideways.value ? img.naturalWidth : img.naturalHeight;
+  const fit = Math.min(width / photoWidth, height / photoHeight);
   // Only pan along an axis when the visible image exceeds the frame on that axis.
-  const maxX = Math.max(0, (img.naturalWidth * fit * scale.value - width) / 2);
-  const maxY = Math.max(0, (img.naturalHeight * fit * scale.value - height) / 2);
+  const maxX = Math.max(0, (photoWidth * fit * scale.value - width) / 2);
+  const maxY = Math.max(0, (photoHeight * fit * scale.value - height) / 2);
   offset.value = { x: clamp(x, -maxX, maxX), y: clamp(y, -maxY, maxY) };
 }
 
@@ -68,11 +71,11 @@ onBeforeUnmount(() => observer?.disconnect());
 </script>
 
 <template>
-  <div ref="surface" class="photo-zoom-surface" :class="{ 'photo-zoomed': scale > 1 }"
+  <div ref="surface" class="photo-zoom-surface" :class="{ 'photo-zoomed': scale > 1, 'photo-sideways': sideways }"
     title="Molette pour zoomer. Faites glisser la photo agrandie pour vous déplacer."
     @wheel="zoomAtPointer" @pointerdown="startPan" @pointermove="pan"
     @pointerup="endPan" @pointercancel="endPan" @lostpointercapture="endPan">
     <img ref="image" :src="photo.src" :alt="photo.title" :width="photo.width" :height="photo.height"
-      :draggable="false" :style="{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})` }">
+      :draggable="false" :style="{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale}) rotate(${photo.rotation || 0}deg)` }">
   </div>
 </template>

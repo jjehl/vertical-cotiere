@@ -345,9 +345,10 @@ test('couvertures des publications, miniatures des activités et revalidation de
   expect(cached.status()).toBe(304);expect((await cached.body()).length).toBe(0);
 });
 
-test('La vie du club affiche seulement les publications avec plusieurs photos',async({page,request})=>{
+test('La vie du club affiche les albums contenant au moins deux photos ou vidéos',async({page,request})=>{
   const data=await(await request.get('/api/content')).json();
-  const albums=data.publications.filter((p:{photoCount:number})=>p.photoCount>1);
+  const mediaCount=(p:{photoCount:number;videoCount?:number})=>p.photoCount+(p.videoCount||0);
+  const albums=data.publications.filter((p:{photoCount:number;videoCount?:number})=>mediaCount(p)>1);
   await page.goto('/');
   await expect(page.locator('.news-section .publication-card')).toHaveCount(Math.min(3,albums.length));
   expect(await page.locator('.news-section .publication-card').evaluateAll(cards=>cards.map(card=>card.getAttribute('href')))).toEqual(albums.slice(0,3).map((p:{slug:string})=>'/vie-du-club/'+p.slug));
@@ -360,7 +361,7 @@ test('La vie du club affiche seulement les publications avec plusieurs photos',a
     await expect(page.locator('.publication-card')).toHaveCount(Math.min(48,albums.length));
     expect(await page.locator('.publication-card').evaluateAll(cards=>cards.map(card=>card.getAttribute('href')))).toEqual(albums.slice(0,48).map((p:{slug:string})=>'/vie-du-club/'+p.slug));
   }
-  const withoutAlbum=data.publications.find((p:{title:string;summary:string;photoCount:number})=>p.photoCount<=1&&!albums.some((album:{title:string;summary:string;category:string})=>`${album.title} ${album.summary} ${album.category}`.toLocaleLowerCase('fr').includes(p.title.toLocaleLowerCase('fr'))));
+  const withoutAlbum=data.publications.find((p:{title:string;summary:string;photoCount:number;videoCount?:number})=>mediaCount(p)<=1&&!albums.some((album:{title:string;summary:string;category:string})=>`${album.title} ${album.summary} ${album.category}`.toLocaleLowerCase('fr').includes(p.title.toLocaleLowerCase('fr'))));
   expect(withoutAlbum).toBeTruthy();
   await page.getByRole('searchbox',{name:'Rechercher un album photo'}).fill(withoutAlbum.title);
   await expect(page.locator('.publication-card')).toHaveCount(0);

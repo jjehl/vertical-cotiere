@@ -2,6 +2,19 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {mergeVersion,equal,mapData,fields,validatePublication,mediaKey}=require('../src/lib/content-sync-model');
 const base={title:'Sortie',slug:'sortie',body:'Initial',category:'Sortie',meeting:null,photos:['1'],attachments:[],coverImage:'1'};
+test('La rotation est transférée avec les identifiants cibles et les conflits restent propres à chaque photo',()=>{
+  const source={...base,photos:['1','2'],photoRotations:{1:90}};
+  const keys=new Map([['1','hash1'],['2','hash2']]),ids=new Map([['1','41'],['2','42']]);
+  const incoming=mapData(source,keys),desired=mapData(source,ids);
+  assert.deepEqual(desired.photoRotations,{'41':90});
+  const local={...desired,photoRotations:{42:270}};
+  const first=mergeVersion(incoming,undefined,local,undefined,desired);
+  assert.deepEqual(first.data.photoRotations,{41:90,42:270});
+  const reset={...incoming,photoRotations:{}};
+  assert.deepEqual(mergeVersion(reset,incoming,first.data,first.baseline,{...desired,photoRotations:{}}).data.photoRotations,{42:270});
+  const changed={...first.data,photoRotations:{41:180,42:270}};
+  assert.deepEqual(mergeVersion(reset,incoming,changed,first.baseline,{...desired,photoRotations:{}}).conflicts,['photoRotations.41']);
+});
 test('Le contrat média valide un cadrage optionnel sans changer l’identité du fichier',()=>{
   const file={id:'1',name:'photo.jpg',mime:'image/jpeg',alternativeText:'',caption:'',sha256:'a'.repeat(64)};
   const content={version:1,sourceId:'source',documentId:'publication',draft:{...Object.fromEntries(fields.map(key=>[key,null])),...base},published:null,files:[file]};

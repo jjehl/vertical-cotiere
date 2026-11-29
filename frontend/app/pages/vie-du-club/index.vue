@@ -3,7 +3,7 @@ const {data,error,pending,refresh}=await useClubContent();
 const query=ref('');
 const limit=ref(24);
 const interactive=useInteractive();
-const filtered=computed(()=>data.value.publications.filter(p=>p.photoCount>1&&`${p.title} ${p.summary} ${p.category}`.toLocaleLowerCase('fr').includes(query.value.toLocaleLowerCase('fr'))));
+const filtered=computed(()=>data.value.publications.filter(p=>p.photoCount+(p.videoCount||0)>1&&`${p.title} ${p.summary} ${p.category}`.toLocaleLowerCase('fr').includes(query.value.toLocaleLowerCase('fr'))));
 const visible=computed(()=>filtered.value.slice(0,limit.value));
 watch(query,()=>{limit.value=24});
 useSeoMeta({title:'La vie du club — Vertical Côtière',description:'Les albums photo, les sorties et les souvenirs en images de Vertical Côtière.'});

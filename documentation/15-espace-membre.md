@@ -128,14 +128,14 @@ Une modification concurrente bloque la confirmation et demande de recharger.
 L’assistant utilise la même configuration Mistral que l’admin ; aucune nouvelle
 clé n’est nécessaire. Voir le [guide Mistral](12-assistant-administration.md).
 
-Les nouveaux téléversements acceptent JPEG, PNG, WebP et AVIF, avec 20 Mo par
-photo, 25 Mo par import et 40 millions de pixels maximum. Seules les photos
-importées par ce membre peuvent être ajoutées à ses nouvelles publications.
-Les photos existantes sont conservées lors d’une modification.
+Les contributeurs peuvent ajouter des photos JPEG, PNG, WebP ou AVIF (20 Mo et
+40 millions de pixels maximum par photo) et des vidéos MP4 ou WebM (50 Mo par
+vidéo). Un envoi peut contenir 30 fichiers, dans la limite de 25 Mo pour des
+photos seules ou de 50 Mo si l’envoi inclut une vidéo.
 
 Depuis la page publique d’une publication, un contributeur connecté peut cliquer
-sur **Ajouter des photos**, à côté de **En images**, même si la publication a été
-créée par un autre membre ou dans Strapi. Les photos apparaissent immédiatement
+sur **Ajouter des photos ou vidéos**, à côté de **En images**, même si la publication a été
+créée par un autre membre ou dans Strapi. Les fichiers apparaissent immédiatement
 dans la galerie, avec la mention discrète **Ajouté par Prénom Nom**, également
 visible dans l’aperçu agrandi. Aucun e-mail ou identifiant de compte n’est public.
 La mention est affichée en petits caractères discrets. Le membre qui a ajouté
@@ -153,11 +153,15 @@ si la publication est dépubliée. Un administrateur peut les supprimer depuis
 la médiathèque Strapi.
 
 L’auteur contributeur d’une publication et les administrateurs membres peuvent
-cliquer sur **Réorganiser les photos**. Glisser les photos, ou utiliser les boutons
+cliquer sur **Réorganiser les photos** ou **Réorganiser l’album** pour un album avec vidéos. Glisser les vignettes, ou utiliser les boutons
 pour les avancer, les reculer ou les placer en premier, puis **Enregistrer l’ordre**.
+Pour redresser une photo, utiliser **↶ 90°** ou **↷ 90°** sous sa vignette, puis
+**Enregistrer les modifications**. Dans une galerie à une seule photo, ouvrir
+**Orienter la photo**. La correction s’applique à la vignette et au diaporama de
+cet album. Le téléchargement fournit le fichier original.
 **Annuler** conserve l’ordre précédent. L’ordre concerne les photos éditoriales
 et communautaires et reste conservé après une nouvelle publication du texte.
-La première photo de la galerie sert de vignette dans la liste des albums et
+La première photo ou vidéo de la galerie sert de vignette dans la liste des albums et
 sur l’accueil. Réordonner ne publie pas les changements en brouillon.
 Si les photos ont changé dans un autre onglet, recharger la publication avant de
 réessayer pour éviter d’écraser ces changements.

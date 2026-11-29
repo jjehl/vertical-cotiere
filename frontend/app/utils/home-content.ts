@@ -39,7 +39,7 @@ export function homeContent(content: SiteContent, now = new Date()) {
       .slice(0, 3)
       .map(eventPreview),
     publications: [...content.publications]
-      .filter((publication) => publication.photoCount >= 2)
+      .filter((publication) => publication.photoCount + (publication.videoCount || 0) >= 2)
       .sort((a, b) => (b.date || "").localeCompare(a.date || ""))
       .slice(0, 3)
       .map((publication) => ({
@@ -49,9 +49,12 @@ export function homeContent(content: SiteContent, now = new Date()) {
         summary: publication.summary,
         date: publication.date,
         image: publication.image,
+        coverIsVideo: publication.coverIsVideo,
+        imageRotation: publication.imageRotation,
         imageAlt: publication.imageAlt,
         imagePosition: publication.imagePosition,
         photoCount: publication.photoCount,
+        videoCount: publication.videoCount,
         meeting: publication.meeting ? eventPreview(publication.meeting) : null,
       })),
   };

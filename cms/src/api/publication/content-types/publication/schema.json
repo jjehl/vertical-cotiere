@@ -25,7 +25,8 @@
       "type": "media",
       "multiple": true,
       "allowedTypes": [
-        "images"
+        "images",
+        "videos"
       ]
     },
     "attachments": {
@@ -36,6 +37,13 @@
       ]
     },
     "photoOrder": {
+      "type": "json",
+      "private": true,
+      "pluginOptions": {
+        "content-manager": { "visible": false }
+      }
+    },
+    "photoRotations": {
       "type": "json",
       "private": true,
       "pluginOptions": {

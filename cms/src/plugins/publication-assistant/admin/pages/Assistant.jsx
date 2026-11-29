@@ -68,13 +68,16 @@ function AssistantForm({documentId}) {
   async function upload(event) {
     const files=Array.from(event.target.files || []);event.target.value='';
     if(!files.length)return;
-    if(photos.length+files.length>30){setError('Vous pouvez joindre 30 photos maximum.');return;}
-    if(files.some(file=>!file.type.startsWith('image/')||file.size>20*1024*1024)){setError('Choisir des images de moins de 20 Mo chacune.');return;}
+    if(photos.length+files.length>30){setError('Vous pouvez joindre 30 fichiers maximum.');return;}
+    const video=file=>['video/mp4','video/webm'].includes(file.type);
+    if(files.some(file=>video(file)?file.size>50*1024*1024:!file.type.startsWith('image/')||file.size>20*1024*1024)){
+      setError('Choisir des images de 20 Mo maximum ou des vidéos MP4 ou WebM de 50 Mo maximum.');return;
+    }
     invalidate();
-    await run('Import des photos…',async()=>{
+    await run('Import des fichiers…',async()=>{
       const form=new FormData();files.forEach(file=>form.append('files',file));
       const {data}=await client.post('/upload',form);
-      setPhotos(current=>[...current,...data.map(file=>({id:file.id,name:file.name,url:file.url}))]);
+      setPhotos(current=>[...current,...data.map(file=>({id:file.id,name:file.name,url:file.url,mime:file.mime}))]);
     });
   }
   async function prepare(event) {
@@ -108,10 +111,10 @@ function AssistantForm({documentId}) {
           <label htmlFor="vc-instruction">{editing?'Que souhaitez-vous modifier ?':'Que souhaitez-vous partager ?'}</label>
           <textarea id="vc-instruction" rows="9" maxLength="6000" required value={instruction} disabled={!!busy} placeholder={editing?"Décale cette sortie au 23 mai 2027, garde les mêmes horaires et précise qu’il faut apporter un casque.":"Ajoute une sortie falaise le 16 mai 2027 de 9 h à 17 h à Vertrieu. Rendez-vous sur le parking, prévoir un pique-nique. Inscription auprès de Julie."} onChange={event=>{invalidate();setInstruction(event.target.value);}} />
           <p className="vc-assistant__hint">Précisez les dates et le lieu pour un rendez-vous. Pour un compte rendu, racontez simplement la sortie.</p>
-          <label htmlFor="vc-photos">{editing?'Photos conservées':'Photos (facultatif)'}</label>
-          {!editing&&<input id="vc-photos" type="file" accept="image/*" multiple disabled={!!busy||!!preview} onChange={upload}/>}
+          <label htmlFor="vc-photos">{editing?'Photos et vidéos conservées':'Photos et vidéos (facultatif)'}</label>
+          {!editing&&<input id="vc-photos" type="file" accept="image/*,video/mp4,video/webm" multiple disabled={!!busy||!!preview} onChange={upload}/>}
           <p className="vc-assistant__hint">Les photos restent dans votre médiathèque Strapi. Seul votre texte est envoyé à Mistral.</p>
-          {photos.length>0&&<ul className="vc-assistant__photos">{photos.map(photo=><li key={photo.id}><img src={photo.url} alt=""/><span>{photo.name}</span>{!editing&&<button type="button" disabled={!!busy} aria-label={'Retirer '+photo.name} onClick={()=>{invalidate();setPhotos(photos.filter(item=>item.id!==photo.id));}}>Retirer</button>}</li>)}</ul>}
+          {photos.length>0&&<ul className="vc-assistant__photos">{photos.map(photo=><li key={photo.id}>{photo.mime?.startsWith('video/')?<span>▶ Vidéo</span>:<img src={photo.url} alt=""/>}<span>{photo.name}</span>{!editing&&<button type="button" disabled={!!busy} aria-label={'Retirer '+photo.name} onClick={()=>{invalidate();setPhotos(photos.filter(item=>item.id!==photo.id));}}>Retirer</button>}</li>)}</ul>}
           <button className="vc-assistant__primary" disabled={!!busy||!status?.configured||(editing?!original:!status?.canCreate)||!instruction.trim()} type="submit">Préparer la proposition</button>
         </form>
         <p className="vc-assistant__hint">Pour gérer les photos ou les documents : <Link to={editor}>ouvrir les publications</Link>.</p>
@@ -133,7 +136,7 @@ function AssistantForm({documentId}) {
           <p className="vc-assistant__eyebrow">{preview.data.category}</p>
           <h3>{preview.data.title}</h3><p className="vc-assistant__body">{preview.data.body}</p>
           <MeetingPreview meeting={preview.data.meeting}/>
-          <p>{preview.data.photos.length} photo{preview.data.photos.length>1?'s':''} jointe{preview.data.photos.length>1?'s':''}.</p>
+          <p>{preview.data.photos.length} fichier{preview.data.photos.length>1?'s':''} joint{preview.data.photos.length>1?'s':''}.</p>
           <p className="vc-assistant__hint">Vérifiez les faits, les dates et les heures (France). Pour corriger, précisez votre demande puis préparez une nouvelle proposition. L’aperçu expire après 15 minutes.</p>
           <div className="vc-assistant__actions"><button disabled={!!busy} onClick={()=>confirm('draft')}>Enregistrer le brouillon</button>{preview.canPublish&&<button className="vc-assistant__primary" disabled={!!busy} onClick={()=>confirm('publish')}>Confirmer et publier</button>}</div>
         </article>}

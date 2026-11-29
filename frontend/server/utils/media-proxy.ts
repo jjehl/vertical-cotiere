@@ -16,8 +16,13 @@ export async function proxyCmsFile(event:H3Event, id:string, thumbnail=false) {
     const value=getHeader(event,name);if(value)headers[name]=value;
   }
   // Always verify publication access before revalidating a browser's cached file.
-  const response=await fetch(mediaUrl,{redirect:'error',method:event.method==='HEAD'?'HEAD':'GET',headers,signal:AbortSignal.timeout(30000)});
-  if(!response.ok&&response.status!==304)throw createError({statusCode:response.status===404?404:502,statusMessage:'Fichier indisponible'});
+  // Limit the wait for storage headers. Video playback may stream for much longer.
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),30000);
+  let response:Response;
+  try { response=await fetch(mediaUrl,{redirect:'error',method:event.method==='HEAD'?'HEAD':'GET',headers,signal:controller.signal}); }
+  finally { clearTimeout(timer); }
+  if(!response.ok&&response.status!==304&&response.status!==416)throw createError({statusCode:response.status===404?404:502,statusMessage:'Fichier indisponible'});
   setResponseStatus(event,response.status);
   for(const header of ['content-type','content-length','content-range','accept-ranges','etag','last-modified']) {
     const value=response.headers.get(header);if(value)setHeader(event,header,value);

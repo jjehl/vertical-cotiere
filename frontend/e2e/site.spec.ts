@@ -147,14 +147,44 @@ test('cours et horaires réunis, semaine compacte et calendrier UFRAPS', async (
   expect(data.pages.some((p:{slug:string})=>p.slug==='stages')).toBe(false);
 })
 
-test('la liste de l’agenda affiche les rendez-vous du plus récent au plus ancien', async ({ page, request }) => {
+test('la liste de l’agenda affiche les rendez-vous dans l’ordre chronologique', async ({ page, request }) => {
   const month = '2026-10'
   const { events }: { events: ClubEvent[] } = await (await request.get('/api/content')).json()
   const monthEvents = events.filter(event => eventIsInMonth(event, month))
   expect(new Set(monthEvents.map(event => event.start)).size).toBeGreaterThan(1)
-  const titles = monthEvents.sort((a, b) => Date.parse(b.start) - Date.parse(a.start)).map(event => event.title)
+  const titles = monthEvents.sort((a, b) => Date.parse(a.start) - Date.parse(b.start)).map(event => event.title)
   await page.goto('/agenda?mois=' + month)
   await expect(page.locator('.event-row .event-info strong')).toHaveText(titles)
+})
+
+test('l’agenda grise les événements à leur fin dans les trois vues', async ({ page }) => {
+  const allDay = '/vie-du-club/baby-escalade-16'
+  const stage = '/vie-du-club/stage-vacances-dautomne-adherents-vertical-cotiere'
+  const allDayLink = page.locator(`a[href="${allDay}"]`)
+  const stageLinks = page.locator(`a[href="${stage}"]`)
+  const beforeMidnight = new Date('2026-10-10T21:59:00Z')
+  await page.clock.install({ time: beforeMidnight })
+  await page.goto('/agenda?mois=2026-10')
+  await expect(page.getByRole('button', { name: 'Mois', exact: true })).toBeEnabled()
+  await expect(allDayLink).not.toHaveClass(/is-past/)
+  await page.clock.fastForward(60_000)
+  await expect(allDayLink).toHaveClass(/is-past/)
+  await expect(allDayLink).toContainText('Événement passé')
+  await expect(stageLinks).not.toHaveClass(/is-past/)
+
+  await page.clock.fastForward(new Date('2026-10-20T13:59:00Z').getTime() - beforeMidnight.getTime() - 60_000)
+  await page.getByRole('button', { name: 'Mois', exact: true }).click()
+  await expect(allDayLink).toHaveClass(/is-past/)
+  await expect(stageLinks).toHaveCount(2)
+  await expect(stageLinks.first()).not.toHaveClass(/is-past/)
+  await page.getByRole('button', { name: 'Jour', exact: true }).click()
+  await page.getByLabel('Choisir un jour').fill('2026-10-20')
+  await expect(stageLinks).toBeVisible()
+  await expect(stageLinks).not.toHaveClass(/is-past/)
+  await page.clock.fastForward(60_000)
+  await expect(stageLinks).toHaveClass(/is-past/)
+  await stageLinks.click()
+  await expect(page).toHaveURL(stage)
 })
 
 test('calendrier importé, stage sur plusieurs jours et export ICS', async ({ page, request }) => {

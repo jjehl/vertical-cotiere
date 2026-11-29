@@ -533,6 +533,17 @@ em {
 .event-row:hover {
   background: #eceee3;
 }
+.event-row.is-past,
+.calendar-day a.is-past {
+  color: #646464;
+}
+.event-row.is-past .event-category,
+.event-row.is-past .event-info > span:last-child {
+  color: inherit;
+}
+.event-row.is-past:hover {
+  background: #e8e7e3;
+}
 .event-date {
   display: flex;
   flex-direction: column;
@@ -1016,6 +1027,10 @@ em {
   display: block;
   margin-top: 4px;
   font-size: 10px;
+}
+.calendar-day a.is-past {
+  background: #e8e7e3;
+  border-color: currentColor;
 }
 .breadcrumb {
   display: block;

@@ -5,10 +5,29 @@ import {
   eventIsOnDay,
   parisDay,
 } from "#shared/dates";
+import type { ClubEvent } from "#shared/types";
 const route = useRoute();
 const router = useRouter();
 const { data, error, pending, refresh } = await useClubContent();
 const interactive = useInteractive();
+const now = useState("agenda-now", () => Date.now());
+onMounted(() => {
+  now.value = Date.now();
+  watchEffect((onCleanup) => {
+    const futureEnds = data.value.events
+      .map((event) => Date.parse(event.end))
+      .filter((end) => end > now.value);
+    if (!futureEnds.length) return;
+    const delay = Math.min(...futureEnds) - Date.now();
+    const timer = window.setTimeout(() => {
+      now.value = Date.now();
+    }, Math.min(delay, 2_147_483_647));
+    onCleanup(() => window.clearTimeout(timer));
+  });
+});
+function isPast(event: ClubEvent) {
+  return Date.parse(event.end) <= now.value;
+}
 const categories = [
   "Tous",
   "Cours",
@@ -53,7 +72,7 @@ const filtered = computed(() =>
           .toLocaleLowerCase("fr")
           .includes(query.value.toLocaleLowerCase("fr")),
     )
-    .sort((a, b) => Date.parse(b.start) - Date.parse(a.start)),
+    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start)),
 );
 const daily = computed(() =>
   filtered.value.filter((e) => eventIsOnDay(e, day.value)),
@@ -214,7 +233,12 @@ useSeoMeta({
     <ContentState :error="error" :pending="pending" @retry="refresh()" />
     <template v-if="!error && !pending">
       <div v-if="view === 'liste'">
-        <EventRow v-for="event in filtered" :key="event.slug" :event="event" />
+        <EventRow
+          v-for="event in filtered"
+          :key="event.slug"
+          :event="event"
+          :past="isPast(event)"
+        />
         <p v-if="!filtered.length" class="empty-state" role="status">
           Aucun rendez-vous ne correspond à votre recherche pour ce mois.
         </p>
@@ -227,7 +251,13 @@ useSeoMeta({
             :disabled="!interactive"
             type="date"
             required /></label
-        ><EventRow v-for="event in daily" :key="event.slug" :event="event" />
+        >
+        <EventRow
+          v-for="event in daily"
+          :key="event.slug"
+          :event="event"
+          :past="isPast(event)"
+        />
         <p v-if="!daily.length" class="empty-state" role="status">
           Aucun rendez-vous pour ce jour.
         </p>
@@ -252,8 +282,11 @@ useSeoMeta({
               v-for="event in eventsOn(value)"
               :key="event.slug"
               :to="`/vie-du-club/${event.slug}`"
-              >{{ event.title
-              }}<small>{{
+              :class="{ 'is-past': isPast(event) }"
+            >
+              {{ event.title }}
+              <span v-if="isPast(event)" class="sr-only"> · Événement passé</span>
+              <small>{{
                 event.allDay
                   ? "Toute la journée"
                   : dateLabel(event.start, {

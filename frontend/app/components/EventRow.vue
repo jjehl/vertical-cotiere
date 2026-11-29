@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import type { ClubEvent } from "#shared/types";
 import { dateLabel } from "#shared/dates";
-defineProps<{ event: ClubEvent }>();
+defineProps<{ event: ClubEvent; past?: boolean }>();
 </script>
 <template>
-  <NuxtLink :to="`/vie-du-club/${event.slug}`" class="event-row">
+  <NuxtLink
+    :to="`/vie-du-club/${event.slug}`"
+    class="event-row"
+    :class="{ 'is-past': past }"
+  >
     <span class="event-date"
       ><strong>{{ dateLabel(event.start, { day: "2-digit" }) }}</strong
       ><span>{{ dateLabel(event.start, { month: "short" }) }}</span></span
@@ -14,7 +18,7 @@ defineProps<{ event: ClubEvent }>();
         >{{ event.category
         }}<span v-if="event.eventState !== 'prévu'">
           · {{ event.eventState }}</span
-        ></span
+        ><span v-if="past"> · Événement passé</span></span
       ><strong>{{ event.title }}</strong
       ><span>{{ event.location }}</span></span
     >

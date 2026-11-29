@@ -1,4 +1,6 @@
 import { test, expect } from '@playwright/test'
+import { eventIsInMonth } from '../shared/dates'
+import type { ClubEvent } from '../shared/types'
 
 test('la compétition présente un article générique et des rendez-vous filtrés',async({page,request})=>{
   await page.goto('/activites/competition');
@@ -143,6 +145,16 @@ test('cours et horaires réunis, semaine compacte et calendrier UFRAPS', async (
   expect(retired.headers().location).toBe('/agenda?categorie=Stage');
   const data=await(await request.get('/api/content')).json();
   expect(data.pages.some((p:{slug:string})=>p.slug==='stages')).toBe(false);
+})
+
+test('la liste de l’agenda affiche les rendez-vous du plus récent au plus ancien', async ({ page, request }) => {
+  const month = '2026-10'
+  const { events }: { events: ClubEvent[] } = await (await request.get('/api/content')).json()
+  const monthEvents = events.filter(event => eventIsInMonth(event, month))
+  expect(new Set(monthEvents.map(event => event.start)).size).toBeGreaterThan(1)
+  const titles = monthEvents.sort((a, b) => Date.parse(b.start) - Date.parse(a.start)).map(event => event.title)
+  await page.goto('/agenda?mois=' + month)
+  await expect(page.locator('.event-row .event-info strong')).toHaveText(titles)
 })
 
 test('calendrier importé, stage sur plusieurs jours et export ICS', async ({ page, request }) => {

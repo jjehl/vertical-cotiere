@@ -43,15 +43,17 @@ const tags = computed(() =>
   [...new Set(data.value.events.flatMap((e) => e.tags || []))].sort(),
 );
 const filtered = computed(() =>
-  data.value.events.filter(
-    (e) =>
-      eventIsInMonth(e, month.value) &&
-      (category.value === "Tous" || e.category === category.value) &&
-      (!tag.value || e.tags?.includes(tag.value)) &&
-      `${e.title} ${e.summary} ${e.location}`
-        .toLocaleLowerCase("fr")
-        .includes(query.value.toLocaleLowerCase("fr")),
-  ),
+  data.value.events
+    .filter(
+      (e) =>
+        eventIsInMonth(e, month.value) &&
+        (category.value === "Tous" || e.category === category.value) &&
+        (!tag.value || e.tags?.includes(tag.value)) &&
+        `${e.title} ${e.summary} ${e.location}`
+          .toLocaleLowerCase("fr")
+          .includes(query.value.toLocaleLowerCase("fr")),
+    )
+    .sort((a, b) => Date.parse(b.start) - Date.parse(a.start)),
 );
 const daily = computed(() =>
   filtered.value.filter((e) => eventIsOnDay(e, day.value)),

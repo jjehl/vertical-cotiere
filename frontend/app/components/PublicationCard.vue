@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type {PublicationSummary} from '#shared/types';
 import {isSideways,mediaCountLabel} from '#shared/gallery';
-import {dateLabel,eventDateLabel} from '#shared/dates';
+import {publicationDateLabel} from '#shared/dates';
 defineProps<{publication:PublicationSummary}>();
 </script>
 <template>
@@ -18,7 +18,7 @@ defineProps<{publication:PublicationSummary}>();
       >
       <span v-if="publication.photoCount||publication.videoCount">{{mediaCountLabel(publication.photoCount,publication.videoCount)}}</span>
     </div>
-    <div class="news-meta"><template v-if="publication.meeting">Rendez-vous · {{eventDateLabel(publication.meeting)}}</template><template v-else-if="publication.date">{{dateLabel(publication.date)}}</template><template v-else>Archives du club</template></div>
+    <div class="news-meta"><template v-if="publication.meeting">Rendez-vous · </template>{{publicationDateLabel(publication)}}</div>
     <h3>{{publication.title}}</h3>
     <p v-if="publication.summary">{{publication.summary}}</p>
     <span class="text-link">Lire la suite <ArrowIcon/></span>

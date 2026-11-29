@@ -6,6 +6,26 @@ const uid='api::publication.publication';
 const start='2027-05-16T07:00:00.000Z';
 const later='2027-05-17T07:00:00.000Z';
 
+test('Le fil classe les activités par leur début, y compris les albums ajoutés après coup',()=>{
+  const {publicationDto}=require('../src/lib/publication-dto');
+  const {recentActivitiesFirst}=require('../src/lib/publication-activity-date');
+  const rows=[
+    {slug:'inconnu',title:'Archives',date:later},
+    {slug:'ancien',title:'Sortie du 15/16 janvier 2022',date:later},
+    {slug:'camp',title:'2024-07 Camp d’été'},
+    {slug:'weekend',title:'2024-05- 19et20 Week-end Famille'},
+    {slug:'orpierre',title:'2026-10-du 24 au 27-Orpierre'},
+    {slug:'album',title:'Sortie en falaise',activityDay:'2024-07-14',date:later},
+    {slug:'rdv',title:'Challenge',meeting:{start:'2024-07-15T22:00:00Z'},activityDay:'2019-01-01',date:later},
+    {slug:'invalide',title:'2025-02-30 Sortie',date:later},
+  ];
+  const publications=rows.map(row=>publicationDto(row)).sort(recentActivitiesFirst);
+  assert.deepEqual(publications.map(p=>[p.slug,p.activityDate]),[
+    ['orpierre','2026-10-24'],['rdv','2024-07-16'],['album','2024-07-14'],['camp','2024-07'],
+    ['weekend','2024-05-19'],['ancien','2022-01-15'],['invalide',null],['inconnu',null],
+  ]);
+});
+
 test('La date triable suit la création, le report et le retrait du rendez-vous', async()=>{
   let previous=null;
   const strapi={documents:()=>({findOne:async()=>previous,findFirst:async()=>null})};

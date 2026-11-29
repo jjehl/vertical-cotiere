@@ -391,6 +391,8 @@ test('La vie du club affiche les albums contenant au moins deux photos ou vidéo
   const data=await(await request.get('/api/content')).json();
   const mediaCount=(p:{photoCount:number;videoCount?:number})=>p.photoCount+(p.videoCount||0);
   const albums=data.publications.filter((p:{photoCount:number;videoCount?:number})=>mediaCount(p)>1);
+  const activityDates=albums.map((album:{activityDate:string|null})=>album.activityDate||'');
+  expect(activityDates).toEqual([...activityDates].sort((a,b)=>b.localeCompare(a)));
   await page.goto('/');
   await expect(page.locator('.news-section .publication-card')).toHaveCount(Math.min(3,albums.length));
   expect(await page.locator('.news-section .publication-card').evaluateAll(cards=>cards.map(card=>card.getAttribute('href')))).toEqual(albums.slice(0,3).map((p:{slug:string})=>'/vie-du-club/'+p.slug));
@@ -408,6 +410,8 @@ test('La vie du club affiche les albums contenant au moins deux photos ou vidéo
   await page.getByRole('searchbox',{name:'Rechercher un album photo'}).fill(withoutAlbum.title);
   await expect(page.locator('.publication-card')).toHaveCount(0);
   await expect(page.getByRole('status')).toContainText('Aucun album photo');
+  await page.getByRole('searchbox').fill('Ailefroide');
+  await expect(page.locator('.publication-card .news-meta')).toHaveText('juillet 2024');
   const album=data.publications.find((p:{slug:string})=>p.slug==='61-2025-05-08-au-11-buis-les-baronnies');
   await page.getByRole('searchbox',{name:'Rechercher un album photo'}).fill('Buis les Baronnies');
   await expect(page.locator('.publication-card')).toHaveCount(1);

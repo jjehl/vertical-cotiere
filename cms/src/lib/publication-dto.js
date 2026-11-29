@@ -1,4 +1,5 @@
 const {mediaUrl,mediaDto,imagePosition,imageSrcset}=require('./media-urls');
+const {publicationActivityDate}=require('./publication-activity-date');
 const day=value=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value));
 const followingDay=value=>new Date(new Date(value+'T12:00:00Z').getTime()+86400000).toISOString().slice(0,10);
 const parisMidnight=value=>{
@@ -39,7 +40,8 @@ function meetingDto(row){
 function publicationDto(row,{detail=false,index={photos:{},assets:{}}}={}){
   const picture=albumThumbnail(row);
   const media=row.photos||[],videoCount=media.filter(isVideo).length;
-  const result={slug:row.slug,title:row.title,date:row.date,category:row.category||'Vie du club',summary:summary(row),image:mediaUrl(picture),imageAlt:picture?.alternativeText||'',imagePosition:imagePosition(picture),photoCount:media.length-videoCount,videoCount,meeting:meetingDto(row)};
+  const meeting=meetingDto(row);
+  const result={slug:row.slug,title:row.title,date:row.date,activityDate:publicationActivityDate(row,meeting),category:row.category||'Vie du club',summary:summary(row),image:mediaUrl(picture),imageAlt:picture?.alternativeText||'',imagePosition:imagePosition(picture),photoCount:media.length-videoCount,videoCount,meeting};
   if(isVideo(picture))result.coverIsVideo=true;
   result.imageSrcset=imageSrcset(picture);
   if(row.photoRotations?.[picture?.id])result.imageRotation=row.photoRotations[picture.id];

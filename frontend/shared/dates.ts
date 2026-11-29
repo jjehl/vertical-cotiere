@@ -1,4 +1,4 @@
-import type { ClubEvent } from "./types.ts";
+import type { ClubEvent, PublicationSummary } from "./types.ts";
 
 export const timeZone = "Europe/Paris";
 export function dateLabel(
@@ -60,4 +60,11 @@ export function eventDateLabel(event: ClubEvent) {
   return start === last
     ? first
     : `${first} – ${dateLabel(last + "T12:00:00Z")}`;
+}
+export function publicationDateLabel(publication: PublicationSummary) {
+  if (publication.meeting) return eventDateLabel(publication.meeting);
+  const date = publication.activityDate;
+  if (date?.length === 7) return dateLabel(date + "-01T12:00:00Z", {month: "long", year: "numeric"});
+  if (date) return dateLabel(date + "T12:00:00Z");
+  return publication.date ? "Publié le " + dateLabel(publication.date) : "Archives du club";
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {dateLabel,eventDateLabel,canParticipate} from '#shared/dates';
+import {dateLabel,eventDateLabel,publicationDateLabel,canParticipate} from '#shared/dates';
 import type {PhotoRotationChange} from '#shared/gallery';
 const route=useRoute();
 const {profile,api,refresh:refreshMember}=useMember();
@@ -49,7 +49,7 @@ useSeoMeta({title:()=>`${publication.value?.title||'La vie du club'} — Vertica
     <ContentState :error="error" @retry="refresh()"/>
     <article v-if="publication">
       <NuxtLink to="/vie-du-club" class="breadcrumb">← La vie du club</NuxtLink>
-      <span class="eyebrow"><template v-if="publication.date">{{dateLabel(publication.date)}}</template><template v-else>Archives du club</template></span>
+      <span class="eyebrow">{{publicationDateLabel(publication)}}</span>
       <h1>{{publication.title}}</h1>
       <div :class="{'event-detail-layout':meeting}">
         <div class="publication-content">

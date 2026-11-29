@@ -38,9 +38,8 @@ export function homeContent(content: SiteContent, now = new Date()) {
       .filter((event) => new Date(event.end) >= now)
       .slice(0, 3)
       .map(eventPreview),
-    publications: [...content.publications]
+    publications: content.publications
       .filter((publication) => publication.photoCount + (publication.videoCount || 0) >= 2)
-      .sort((a, b) => (b.date || "").localeCompare(a.date || ""))
       .slice(0, 3)
       .map((publication) => ({
         slug: publication.slug,
@@ -48,6 +47,7 @@ export function homeContent(content: SiteContent, now = new Date()) {
         category: publication.category,
         summary: publication.summary,
         date: publication.date,
+        activityDate: publication.activityDate,
         image: publication.image,
         coverIsVideo: publication.coverIsVideo,
         imageRotation: publication.imageRotation,

@@ -43,6 +43,7 @@ export interface PublicationSummary {
   category:string;
   summary:string;
   date:string|null;
+  activityDate:string|null;
   image:string;
   imageSrcset?:string;
   imageRotation?:number;

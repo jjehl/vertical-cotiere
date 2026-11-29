@@ -14,6 +14,10 @@ fiche. Il n’y a plus d’album à créer séparément pour raconter une sortie
 Dans **Photos**, on peut mélanger photos et vidéos. À partir de deux éléments,
 la publication apparaît dans [La vie du club](http://localhost:3000/vie-du-club).
 Les trois albums les plus récents apparaissent aussi dans **La vie au sommet** sur l’accueil.
+Le classement suit le premier jour de l’activité, du plus récent au plus ancien.
+Pour un album sans rendez-vous dans l’agenda, renseigner **Date de l’activité**.
+Cette date peut être corrigée après la publication. Pour un rendez-vous, le site
+reprend automatiquement sa date de début.
 La première photo ou vidéo de la galerie fournit la vignette. Pour en changer,
 placer le média souhaité en premier et enregistrer l’ordre.
 Les vidéos s’ouvrent dans le diaporama avec les commandes de lecture du navigateur.
@@ -120,10 +124,11 @@ Les articles/albums proches ne sont pas fusionnés automatiquement : leurs texte
 photos et brouillons peuvent différer. Cette séparation concerne seulement les
 archives ; les nouvelles publications n’exigent aucune ressaisie.
 
-Pour les dates d’archives, la date d’article, la date du rendez-vous ou une date
-complète lisible dans le titre de l’album servent de repère de tri. Les albums
-sans date fiable sont signalés comme archives et placés après les contenus datés.
-La date de leur import n’est pas présentée comme une nouvelle publication.
+Pour les archives, le site utilise aussi les dates explicites dans les titres.
+Un album daté au mois figure dans ce mois, avec le mois et l’année pour libellé.
+Un sous-album peut reprendre la date de son album parent. Les publications sans
+date d’activité identifiable viennent à la fin. La mention « Publié le » indique
+alors la date de publication, si elle est connue.
 
 La source de **baby-escalade-3** indiquait un début le 25 avril 2026 et une fin le
 18 avril 2026. La nouvelle fiche laisse la fin non précisée ; la valeur originale

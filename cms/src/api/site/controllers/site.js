@@ -1,4 +1,5 @@
 const {publicationDto,meetingDto,albumThumbnail}=require('../../../lib/publication-dto');
+const {recentActivitiesFirst}=require('../../../lib/publication-activity-date');
 const {withCommunityPhotos}=require('../../../lib/publication-photos');
 const publicationUid='api::publication.publication';
 const publicationPopulate={photos:true,attachments:true,coverImage:true,meeting:true};
@@ -64,7 +65,7 @@ module.exports={
     const index=await getMediaIndex(strapi);
     const aliases=new Map(Object.values(index.assets).filter(a=>a.documentSlug).map(a=>[a.mediaId,'/document-files/'+a.documentSlug]));
     const rowsWithPhotos=await withCommunityPhotos(strapi,publicationRows);
-    const publications=rowsWithPhotos.map(row=>publicationDto(row)).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||a.title.localeCompare(b.title,'fr'));
+    const publications=rowsWithPhotos.map(row=>publicationDto(row)).sort(recentActivitiesFirst);
     const events=rowsWithPhotos.map(meetingDto).filter(Boolean).sort((a,b)=>a.start.localeCompare(b.start));
     ctx.body={activities:activities.map(row=>withCover(row,aliases)),publications,events,pages:pages.map(row=>withAttachments(row,aliases)),timetable:plan};
   },

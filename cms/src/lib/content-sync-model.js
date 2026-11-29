@@ -19,6 +19,7 @@ function focalPointChange(file,record,current){
 function dataFromRow(row){
   if(!row)return null;
   const data=Object.fromEntries(fields.map(key=>[key,row[key]??null]));
+  if(row.activityDay)data.activityDay=row.activityDay;
   if(row.meeting)data.meeting=Object.fromEntries(meetingFields.map(key=>[key,row.meeting[key]??null]));
   const photos=(row.photos||[]).map(f=>String(f.id));
   if(row.photoRotations)data.photoRotations=Object.fromEntries(photos.filter(id=>row.photoRotations[id]).map(id=>[id,row.photoRotations[id]]));
@@ -42,10 +43,16 @@ function validatePublication(value){
   }
   for(const [version,data] of Object.entries({draft:value.draft,published:value.published})){
     if(data===null&&version==='published')continue;
-    if(!data||Object.keys(data).some(key=>![...fields,'photos','attachments','coverImage','photoRotations'].includes(key)))fail('champs de publication');
+    if(!data||Object.keys(data).some(key=>![...fields,'photos','attachments','coverImage','photoRotations','activityDay'].includes(key)))fail('champs de publication');
     if(typeof data.title!=='string'||!data.title.trim()||data.title.length>1000||typeof data.slug!=='string'||!(/^[a-zA-Z0-9_-]{1,200}$/).test(data.slug)||!categories.includes(data.category))fail('titre, slug ou catégorie');
     for(const key of fields.filter(k=>k!=='meeting'))if(data[key]!==null&&(typeof data[key]!=='string'||data[key].length>2000000))fail(key);
     if(data.date&&!Number.isFinite(Date.parse(data.date)))fail('date');
+    if(data.activityDay!=null){
+      const value=data.activityDay;
+      if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))fail('date de l’activité');
+      const time=Date.parse(value+'T12:00:00Z');
+      if(!Number.isFinite(time)||new Date(time).toISOString().slice(0,10)!==value)fail('date de l’activité');
+    }
     if(data.legacyType!==null&&!['article','event','album'].includes(data.legacyType))fail('type historique');
     if(data.meeting!==null){
       if(typeof data.meeting!=='object'||Array.isArray(data.meeting)||Object.keys(data.meeting).some(key=>!meetingFields.includes(key)))fail('rendez-vous');
@@ -77,11 +84,15 @@ function mergeVersion(incoming,sourceBase,current,targetBase,desired){
   if(!incoming)return {data:current,baseline:targetBase,conflicts:[]};
   if(!current)return {data:desired,baseline:desired,conflicts:targetBase?['état de publication']:[]};
   const data={...current},baseline={...(targetBase||current)},conflicts=[];
-  for(const key of [...fields,'coverImage']){
-    const changed=!sourceBase||!equal(incoming[key],sourceBase[key]);
+  const scalarFields=[...fields,'coverImage'];
+  // Omit an unused optional date from version 1 exports. A previous value in
+  // the source baseline lets the receiving site distinguish a removal.
+  if(incoming.activityDay||sourceBase?.activityDay)scalarFields.push('activityDay');
+  for(const key of scalarFields){
+    const changed=!sourceBase||!equal(incoming[key]??null,sourceBase[key]??null);
     if(!changed)continue;
-    if(targetBase&&!equal(current[key],targetBase[key])&&!equal(current[key],desired[key]))conflicts.push(key);
-    else {data[key]=desired[key];baseline[key]=desired[key];}
+    if(targetBase&&!equal(current[key]??null,targetBase[key]??null)&&!equal(current[key]??null,desired[key]??null))conflicts.push(key);
+    else {data[key]=desired[key]??null;baseline[key]=data[key];}
   }
   for(const key of ['photos','attachments']){
     data[key]=[...new Set([...desired[key],...current[key]])];

@@ -1,7 +1,15 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {mergeVersion,equal,mapData,fields,validatePublication,mediaKey}=require('../src/lib/content-sync-model');
+const {mergeVersion,equal,mapData,fields,validatePublication,mediaKey,dataFromRow}=require('../src/lib/content-sync-model');
 const base={title:'Sortie',slug:'sortie',body:'Initial',category:'Sortie',meeting:null,photos:['1'],attachments:[],coverImage:'1'};
+test('La date d’activité est transférée et un ancien export conserve la date de destination',()=>{
+  const dated={...base,activityDay:'2025-04-20'};
+  assert.equal(mergeVersion(dated,base,base,base,dated).data.activityDay,dated.activityDay);
+  assert.equal(mergeVersion(base,base,dated,dated,base).data.activityDay,dated.activityDay);
+  const cleared=dataFromRow({title:base.title,slug:base.slug,category:base.category,activityDay:null});
+  assert(!Object.hasOwn(cleared,'activityDay'));
+  assert.equal(mergeVersion(cleared,dated,dated,dated,cleared).data.activityDay,null);
+});
 test('La rotation est transférée avec les identifiants cibles et les conflits restent propres à chaque photo',()=>{
   const source={...base,photos:['1','2'],photoRotations:{1:90}};
   const keys=new Map([['1','hash1'],['2','hash2']]),ids=new Map([['1','41'],['2','42']]);
